@@ -1,151 +1,252 @@
-import "dotenv/config";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const CONFIG_PATH = path.join(ROOT, "config.json");
-const API_KEY = process.env.GOOGLE_PLACES_API_KEY;
-const API_URL = "https://places.googleapis.com/v1/places:searchText";
-
-const FIELD_MASK = [
-  "places.id",
-  "places.displayName",
-  "places.formattedAddress",
-  "places.nationalPhoneNumber",
-  "places.internationalPhoneNumber",
-  "places.websiteUri",
-  "places.rating",
-  "places.userRatingCount",
-  "places.googleMapsUri",
-  "places.businessStatus",
-  "nextPageToken"
-].join(",");
-
-function readConfig() {
-  if (!fs.existsSync(CONFIG_PATH)) {
-    throw new Error("config.json was not found in the project root.");
-  }
-  return JSON.parse(fs.readFileSync(CONFIG_PATH, "utf8"));
-}
+const CACHE_DIR = path.join(ROOT, "cache");
+const CACHE_PATH = path.join(CACHE_DIR, "geocoding.json");
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const clean = (value) => value === undefined || value === null ? "" : String(value).trim();
 
-function clean(value) {
-  return value === undefined || value === null || value === "" ? "" : String(value);
+function readJson(filePath, fallback = null) {
+  try {
+    return JSON.parse(fs.readFileSync(filePath, "utf8"));
+  } catch {
+    return fallback;
+  }
 }
 
-function dedupeKey(place) {
-  if (place.id) return `place:${place.id}`;
-  const name = clean(place.displayName?.text).trim().toLowerCase();
-  const address = clean(place.formattedAddress).trim().toLowerCase();
-  return `${name}|${address}`;
+function readConfig() {
+  if (!fs.existsSync(CONFIG_PATH)) throw new Error("config.json was not found in the project root.");
+  const config = readJson(CONFIG_PATH);
+  if (!config?.country || !Array.isArray(config.cities) || !config.cities.length) {
+    throw new Error("config.json must contain a country and at least one city.");
+  }
+  return config;
 }
 
-async function requestPlaces(body, config) {
+function hasWebsite(tags) {
+  return Boolean(tags.website || tags["contact:website"] || tags.url);
+}
+
+function classifyBusiness(tags) {
+  const pairs = [
+    ["office", "estate_agent", "Real estate"],
+    ["office", "property_management", "Property management"],
+    ["office", "lawyer", "Legal services"],
+    ["office", "accountant", "Accounting"],
+    ["office", "architect", "Architecture"],
+    ["office", "consulting", "Business consulting"],
+    ["office", "it", "IT services"],
+    ["office", "logistics", "Logistics"],
+    ["office", "company", "Business services"],
+    ["healthcare", "dentist", "Dental clinic"],
+    ["healthcare", "doctor", "Medical clinic"],
+    ["healthcare", "clinic", "Medical clinic"],
+    ["healthcare", "physiotherapist", "Health services"],
+    ["amenity", "pharmacy", "Pharmacy"],
+    ["amenity", "hospital", "Hospital"],
+    ["amenity", "clinic", "Medical clinic"],
+    ["amenity", "doctors", "Medical clinic"],
+    ["amenity", "dentist", "Dental clinic"],
+    ["amenity", "school", "School"],
+    ["amenity", "college", "College"],
+    ["amenity", "university", "University"],
+    ["amenity", "restaurant", "Restaurant"],
+    ["amenity", "cafe", "Cafe"],
+    ["amenity", "fast_food", "Food business"],
+    ["shop", "clothes", "Fashion retail"],
+    ["shop", "fashion", "Fashion retail"],
+    ["shop", "furniture", "Furniture retail"],
+    ["shop", "electronics", "Electronics retail"],
+    ["shop", "computer", "Computer retail"],
+    ["shop", "car", "Car dealership"],
+    ["shop", "car_repair", "Auto repair"],
+    ["craft", "carpenter", "Carpentry"],
+    ["craft", "builder", "Construction"],
+    ["craft", "electrician", "Electrical services"],
+    ["craft", "plumber", "Plumbing"],
+    ["craft", "photographer", "Photography"],
+    ["craft", "tailor", "Fashion / tailoring"],
+    ["craft", "hairdresser", "Beauty / hair salon"],
+    ["shop", "beauty", "Beauty retail"],
+    ["shop", "hairdresser", "Beauty / hair salon"],
+    ["shop", "chemist", "Pharmacy"],
+    ["tourism", "hotel", "Hotel"],
+    ["tourism", "guest_house", "Guest house"],
+    ["tourism", "hostel", "Accommodation"],
+    ["leisure", "fitness_centre", "Fitness business"],
+    ["leisure", "sports_centre", "Sports business"],
+    ["industrial", "factory", "Manufacturing"],
+    ["industrial", "warehouse", "Warehousing"]
+  ];
+
+  for (const [key, value, label] of pairs) {
+    if (tags[key] === value) return label;
+  }
+  if (tags.shop) return `Retail — ${tags.shop.replaceAll("_", " ")}`;
+  if (tags.office) return `Office — ${tags.office.replaceAll("_", " ")}`;
+  if (tags.amenity) return `Service — ${tags.amenity.replaceAll("_", " ")}`;
+  if (tags.craft) return `Trade — ${tags.craft.replaceAll("_", " ")}`;
+  if (tags.tourism) return `Tourism — ${tags.tourism.replaceAll("_", " ")}`;
+  return "Other business";
+}
+
+function getAddress(tags, city, country) {
+  if (tags["addr:full"]) return tags["addr:full"];
+  const parts = [
+    [tags["addr:housenumber"], tags["addr:street"]].filter(Boolean).join(" "),
+    tags["addr:suburb"] || tags["addr:neighbourhood"],
+    tags["addr:city"] || city,
+    tags["addr:state"],
+    tags["addr:postcode"],
+    country
+  ].filter(Boolean);
+  return [...new Set(parts)].join(", ");
+}
+
+function extractLead(element, city, country) {
+  const tags = element.tags || {};
+  const coordinates = element.type === "node" ? element : element.center || {};
+  const website = clean(tags.website || tags["contact:website"] || tags.url);
+  const phone = clean(tags["contact:phone"] || tags.phone || tags["contact:mobile"] || tags.mobile);
+  const email = clean(tags["contact:email"] || tags.email);
+
+  return {
+    name: clean(tags.name || tags["name:en"]),
+    industry: classifyBusiness(tags),
+    city,
+    country,
+    address: getAddress(tags, city, country),
+    phone,
+    publicEmail: email,
+    website,
+    websiteStatus: website ? "Website recorded in OpenStreetMap" : "Website not recorded in OpenStreetMap — research required",
+    facebook: clean(tags["contact:facebook"] || tags.facebook),
+    instagram: clean(tags["contact:instagram"] || tags.instagram),
+    linkedin: clean(tags["contact:linkedin"] || tags.linkedin),
+    tiktok: clean(tags["contact:tiktok"] || tags.tiktok),
+    latitude: coordinates.lat ?? "",
+    longitude: coordinates.lon ?? "",
+    source: "OpenStreetMap",
+    osmType: element.type,
+    osmId: element.id,
+    osmUrl: `https://www.openstreetmap.org/${element.type}/${element.id}`,
+    qualification: "Unverified prospect"
+  };
+}
+
+async function fetchJson(url, options = {}, retries = 2, retryDelayMs = 5000) {
   let lastError;
-
-  for (let attempt = 1; attempt <= config.maxRetries; attempt++) {
+  for (let attempt = 1; attempt <= retries + 1; attempt += 1) {
     try {
-      const response = await fetch(API_URL, {
-        method: "POST",
+      const response = await fetch(url, {
+        ...options,
         headers: {
-          "Content-Type": "application/json",
-          "X-Goog-Api-Key": API_KEY,
-          "X-Goog-FieldMask": FIELD_MASK
+          "User-Agent": "CroppTechLeadFinder/1.0 (https://github.com/JACTech001/cropptech-lead-finder)",
+          "Accept": "application/json",
+          ...(options.headers || {})
         },
-        body: JSON.stringify(body)
+        signal: AbortSignal.timeout(120000)
       });
-
-      const payload = await response.json().catch(() => ({}));
-
       if (!response.ok) {
-        const message = payload?.error?.message || `Google Places returned HTTP ${response.status}`;
-        const retryable = response.status === 429 || response.status >= 500;
-        if (retryable && attempt < config.maxRetries) {
-          await sleep(1000 * attempt * attempt);
-          continue;
-        }
-        throw new Error(`${message} (HTTP ${response.status})`);
+        const error = new Error(`HTTP ${response.status} from ${new URL(url).hostname}`);
+        if (![429, 502, 503, 504].includes(response.status) || attempt > retries) throw error;
+        lastError = error;
+      } else {
+        return await response.json();
       }
-
-      return payload;
     } catch (error) {
       lastError = error;
-      if (attempt < config.maxRetries && !(String(error.message).includes("HTTP 4"))) {
-        await sleep(1000 * attempt * attempt);
-        continue;
-      }
-      break;
+      if (attempt > retries) break;
     }
+    const wait = retryDelayMs * attempt * attempt;
+    console.log(`  Temporary service issue. Retrying in ${Math.round(wait / 1000)} seconds...`);
+    await sleep(wait);
   }
-
-  throw lastError || new Error("Google Places request failed.");
+  throw lastError || new Error("Request failed.");
 }
 
-async function searchOne(industry, city, config, leadsById) {
-  const query = `${industry} in ${city}, ${config.countrySuffix}`;
-  let pageToken;
-  let page = 0;
-  let scanned = 0;
-  let added = 0;
+async function geocodeCity(city, country, cache, config) {
+  const key = `${city}, ${country}`.toLowerCase();
+  if (cache[key]) {
+    console.log("  Using saved city coordinates.");
+    return cache[key];
+  }
 
-  console.log(`\nSearching: ${query}`);
+  const query = encodeURIComponent(`${city}, ${country}`);
+  const url = `${config.nominatimUrl}?q=${query}&format=jsonv2&limit=1&addressdetails=1`;
+  const results = await fetchJson(url, {}, config.maxRetries, config.retryDelayMs);
+  const place = results[0];
+  if (!place?.boundingbox) throw new Error(`Could not find a map boundary for ${city}, ${country}.`);
 
-  do {
-    page += 1;
-    const body = {
-      textQuery: query,
-      pageSize: Math.min(Math.max(config.pageSize || 20, 1), 20)
-    };
-    if (pageToken) body.pageToken = pageToken;
+  const [south, north, west, east] = place.boundingbox.map(Number);
+  const bounds = { south, west, north, east };
+  cache[key] = bounds;
+  fs.mkdirSync(CACHE_DIR, { recursive: true });
+  fs.writeFileSync(CACHE_PATH, JSON.stringify(cache, null, 2));
+  return bounds;
+}
 
-    const result = await requestPlaces(body, config);
-    const places = result.places || [];
-    scanned += places.length;
+function buildOverpassQuery(bounds, config) {
+  const box = `${bounds.south},${bounds.west},${bounds.north},${bounds.east}`;
+  const filters = [
+    'nwr["name"]["shop"]',
+    'nwr["name"]["office"]',
+    'nwr["name"]["craft"]',
+    'nwr["name"]["healthcare"]',
+    'nwr["name"]["amenity"~"pharmacy|hospital|clinic|doctors|dentist|school|college|university|restaurant|cafe|fast_food|bank|car_repair|car_wash|fuel|marketplace"]',
+    'nwr["name"]["tourism"~"hotel|guest_house|hostel|motel|attraction"]',
+    'nwr["name"]["leisure"~"fitness_centre|sports_centre|stadium"]',
+    'nwr["name"]["industrial"]'
+  ];
+  return `[out:json][timeout:${config.overpassTimeoutSeconds}];(\n${filters.map((filter) => `  ${filter}(${box});`).join("\n")}\n);out center tags;`;
+}
 
-    for (const place of places) {
-      // A missing websiteUri means only that Google did not return a website.
-      // It is not proof that the business has no website.
-      if (place.websiteUri) continue;
+async function searchCity(city, country, config) {
+  console.log(`\nSearching OpenStreetMap: ${city}, ${country}`);
+  const cache = readJson(CACHE_PATH, {});
+  const bounds = await geocodeCity(city, country, cache, config);
+  await sleep(config.nominatimDelayMs);
 
-      const key = dedupeKey(place);
-      if (leadsById.has(key)) {
-        const existing = leadsById.get(key);
-        existing.searchQueries.add(query);
-        continue;
-      }
+  const query = buildOverpassQuery(bounds, config);
+  const result = await fetchJson(config.overpassUrl, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8" },
+    body: new URLSearchParams({ data: query }).toString()
+  }, config.maxRetries, config.retryDelayMs);
 
-      leadsById.set(key, {
-        placeId: clean(place.id),
-        name: clean(place.displayName?.text) || "Name not provided",
-        industry,
-        city,
-        address: clean(place.formattedAddress),
-        phone: clean(place.nationalPhoneNumber || place.internationalPhoneNumber),
-        websiteStatus: "No website returned by Google Places — verify manually",
-        websiteUri: "",
-        rating: place.rating ?? "",
-        reviewCount: place.userRatingCount ?? 0,
-        businessStatus: clean(place.businessStatus),
-        mapsUrl: clean(place.googleMapsUri),
-        publicEmail: "",
-        emailStatus: "Not provided by Google Places; research separately",
-        qualification: "Unverified prospect",
-        searchQueries: new Set([query])
-      });
-      added += 1;
+  const elements = result.elements || [];
+  const leads = [];
+  let excludedWithWebsite = 0;
+
+  for (const element of elements) {
+    const tags = element.tags || {};
+    if (!tags.name && !tags["name:en"]) continue;
+    if (hasWebsite(tags)) {
+      excludedWithWebsite += 1;
+      continue;
     }
+    leads.push(extractLead(element, city, country));
+  }
 
-    console.log(`  Page ${page}: scanned ${places.length}; new no-website listings ${added}; total unique ${leadsById.size}`);
-    pageToken = result.nextPageToken || undefined;
+  console.log(`  Map objects returned: ${elements.length}`);
+  console.log(`  Listings with a recorded website excluded: ${excludedWithWebsite}`);
+  console.log(`  Potential leads without a recorded website: ${leads.length}`);
+  return leads;
+}
 
-    if (pageToken && page < config.maxPagesPerSearch) {
-      await sleep(config.pageDelayMs);
-    }
-  } while (pageToken && page < config.maxPagesPerSearch);
-
-  return { query, scanned, added };
+function deduplicate(leads) {
+  const unique = new Map();
+  for (const lead of leads) {
+    const key = `${lead.osmType}/${lead.osmId}`;
+    if (!unique.has(key)) unique.set(key, lead);
+  }
+  return [...unique.values()].sort((a, b) =>
+    a.city.localeCompare(b.city) || a.industry.localeCompare(b.industry) || a.name.localeCompare(b.name)
+  );
 }
 
 function csvEscape(value) {
@@ -155,96 +256,68 @@ function csvEscape(value) {
 
 function toCsv(leads) {
   const headers = [
-    "Business Name", "Industry", "City", "Address", "Public Phone",
-    "Public Email", "Email Status", "Website Status", "Website",
-    "Rating", "Review Count", "Business Status", "Google Maps URL",
-    "Place ID", "Search Queries", "Qualification"
+    "Business Name", "Industry", "City", "Country", "Address", "Public Phone",
+    "Public Email", "Website", "Website Status", "Facebook", "Instagram", "LinkedIn",
+    "TikTok", "Latitude", "Longitude", "Source", "OSM Type", "OSM ID", "OpenStreetMap URL",
+    "Qualification"
   ];
-
   const rows = leads.map((lead) => [
-    lead.name,
-    lead.industry,
-    lead.city,
-    lead.address,
-    lead.phone,
-    lead.publicEmail,
-    lead.emailStatus,
-    lead.websiteStatus,
-    lead.websiteUri,
-    lead.rating,
-    lead.reviewCount,
-    lead.businessStatus,
-    lead.mapsUrl,
-    lead.placeId,
-    [...lead.searchQueries].join(" | "),
-    lead.qualification
+    lead.name, lead.industry, lead.city, lead.country, lead.address, lead.phone,
+    lead.publicEmail, lead.website, lead.websiteStatus, lead.facebook, lead.instagram,
+    lead.linkedin, lead.tiktok, lead.latitude, lead.longitude, lead.source, lead.osmType,
+    lead.osmId, lead.osmUrl, lead.qualification
   ].map(csvEscape).join(","));
-
-  return [headers.map(csvEscape).join(","), ...rows].join("\n");
+  return [headers.map(csvEscape).join(","), ...rows].join("\r\n");
 }
 
-function sortLeads(leads) {
-  return leads.sort((a, b) =>
-    (Number(b.reviewCount) - Number(a.reviewCount)) ||
-    (Number(b.rating) - Number(a.rating)) ||
-    a.name.localeCompare(b.name)
-  );
+function writeOutputs(leads, config, timestamp) {
+  const outputDir = path.join(ROOT, config.outputDirectory || "output");
+  fs.mkdirSync(outputDir, { recursive: true });
+  const json = JSON.stringify(leads, null, 2);
+  const csv = toCsv(leads);
+  const csvPath = path.join(outputDir, `cropptech-leads-${timestamp}.csv`);
+  const jsonPath = path.join(outputDir, `cropptech-leads-${timestamp}.json`);
+  fs.writeFileSync(csvPath, csv, "utf8");
+  fs.writeFileSync(jsonPath, json, "utf8");
+  fs.writeFileSync(path.join(outputDir, "latest.csv"), csv, "utf8");
+  fs.writeFileSync(path.join(outputDir, "latest.json"), json, "utf8");
+  return { csvPath, jsonPath };
 }
 
 async function main() {
-  if (!API_KEY) {
-    console.error("Missing GOOGLE_PLACES_API_KEY. Copy .env.example to .env and add your key.");
-    process.exitCode = 1;
-    return;
-  }
-
   const config = readConfig();
-  const leadsById = new Map();
-  const totalSearches = config.countries.reduce(
-    (sum, country) => sum + country.cities.length * config.industries.length, 0
-  );
-
-  console.log("CroppTech Lead Finder");
-  console.log(`Planned searches: ${totalSearches}`);
-  console.log("This tool finds listings where Google Places does not return a website. Manually verify website status and business activity before outreach.");
-
+  const cities = config.cities.slice(0, config.maxCitiesPerRun || config.cities.length);
+  const allLeads = [];
+  const timestamp = new Date().toISOString().replace(/[:.]/g, "-");
   let completed = 0;
-  for (const country of config.countries) {
-    config.countrySuffix = country.name;
 
-    for (const city of country.cities) {
-      for (const industry of config.industries) {
-        try {
-          await searchOne(industry, city, config, leadsById);
-        } catch (error) {
-          console.error(`  Search failed: ${error.message}`);
-        }
-        completed += 1;
-        console.log(`Progress: ${completed}/${totalSearches} searches`);
-        await sleep(config.requestDelayMs);
-      }
+  console.log("\nCroppTech Lead Finder — OpenStreetMap edition");
+  console.log("Free-first discovery. No API key or Google billing account is required.");
+  console.log(`Cities this run: ${cities.join(", ")}`);
+  console.log("A missing website tag means only that OpenStreetMap has no website recorded; it does not prove the business has no website.");
+  console.log("Public map services are shared resources. This tool searches cities sequentially and pauses between requests.");
+
+  for (const city of cities) {
+    try {
+      const cityLeads = await searchCity(city, config.country, config);
+      allLeads.push(...cityLeads);
+    } catch (error) {
+      console.error(`  Could not complete ${city}: ${error.message}`);
     }
+    completed += 1;
+    const uniqueSoFar = deduplicate(allLeads);
+    writeOutputs(uniqueSoFar, config, timestamp);
+    console.log(`Progress: ${completed}/${cities.length} cities; ${uniqueSoFar.length} unique potential leads saved.`);
+    if (completed < cities.length) await sleep(config.overpassDelayMs);
   }
 
-  const leads = sortLeads([...leadsById.values()]);
-  const outputDir = path.join(ROOT, config.outputDirectory || "output");
-  fs.mkdirSync(outputDir, { recursive: true });
-
-  const timestamp = new Date().toISOString().replace(/[:.]/g, "-");
-  const csvPath = path.join(outputDir, `cropptech-leads-${timestamp}.csv`);
-  const jsonPath = path.join(outputDir, `cropptech-leads-${timestamp}.json`);
-
-  fs.writeFileSync(csvPath, toCsv(leads), "utf8");
-  fs.writeFileSync(jsonPath, JSON.stringify(leads.map((lead) => ({
-    ...lead,
-    searchQueries: [...lead.searchQueries]
-  })), null, 2), "utf8");
-
+  const leads = deduplicate(allLeads);
+  const files = writeOutputs(leads, config, timestamp);
   console.log("\nResearch run complete.");
-  console.log(`Unique listings without a returned website: ${leads.length}`);
-  console.log(`CSV: ${path.relative(ROOT, csvPath)}`);
-  console.log(`JSON: ${path.relative(ROOT, jsonPath)}`);
-  console.log("\nNote: Google Places does not provide business email addresses in this field set. Enrich emails from official public business pages/directories and verify before contacting.");
+  console.log(`Unique potential leads: ${leads.length}`);
+  console.log(`CSV: ${path.relative(ROOT, files.csvPath)}`);
+  console.log(`JSON: ${path.relative(ROOT, files.jsonPath)}`);
+  console.log("\nNext step: manually verify each business, its website, activity, and contact details before outreach.");
 }
 
 main().catch((error) => {

@@ -39,14 +39,15 @@ function toast(message) {
 function showPage(name) {
   $$(".page-view").forEach((page) => page.classList.toggle("active", page.id === `page-${name}`));
   $$(".nav-link").forEach((link) => link.classList.toggle("active", link.dataset.page === name));
-  const labels = { overview: "Overview", leads: "All prospects", pipeline: "Outreach pipeline" };
+  const labels = { overview: "Overview", discover: "Discover prospects", leads: "All prospects", pipeline: "Outreach pipeline" };
   $("#pageCrumb").textContent = labels[name] || "Overview";
   $("#sidebar").classList.remove("open");
+  if (name === "discover") populateDiscoveryInfo();
   if (name === "leads") loadLeads();
   if (name === "pipeline") renderPipeline();
 }
 
-function renderSummary() {
+function populateDiscoveryInfo() {\n  if (!state.config) return;\n}\n\nfunction renderSummary() {
   const s = state.summary;
   $("#metricTotal").textContent = s.total.toLocaleString();
   $("#metricEmails").textContent = s.withEmail.toLocaleString();
@@ -309,7 +310,7 @@ async function pollScan() {
 function bindEvents() {
   $$(".nav-link").forEach((link) => link.addEventListener("click", () => showPage(link.dataset.page)));
   $$("[data-goto]").forEach((button) => button.addEventListener("click", () => showPage(button.dataset.goto)));
-  ["#topScan", "#heroScan", "#discoveryScan"].forEach((selector) => $(selector).addEventListener("click", openScanModal));
+  ["#topScan", "#discoveryScan", "#openCityPicker"].forEach((selector) => $(selector).addEventListener("click", openScanModal));
   $("#mobileMenu").addEventListener("click", () => $("#sidebar").classList.toggle("open"));
   $("#selectAllCities").addEventListener("click", () => { $$("#cityGrid input").forEach((input) => input.checked = true); updateSelectedCityCount(); });
   $("#clearCities").addEventListener("click", () => { $$("#cityGrid input").forEach((input) => input.checked = false); updateSelectedCityCount(); });
@@ -345,7 +346,7 @@ async function init() {
   try {
     state.config = await api("/api/config");
     await loadHome();
-    populateFilters();
+    populateFilters();\n    if (window.lucide) window.lucide.createIcons();
   } catch (error) {
     toast(error.message);
   }

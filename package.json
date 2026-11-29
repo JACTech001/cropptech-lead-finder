@@ -1,17 +1,14 @@
 {
   "name": "cropptech-lead-finder",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
-  "description": "Find and qualify public business listings without a website using Google Places API (New).",
+  "description": "Free-first Nigerian business prospect discovery using OpenStreetMap.",
   "scripts": {
     "start": "node src/index.js",
     "check": "node --check src/index.js"
   },
   "engines": {
     "node": ">=20"
-  },
-  "dependencies": {
-    "dotenv": "^16.4.7"
   }
 }

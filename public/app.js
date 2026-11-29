@@ -350,7 +350,8 @@ async function init() {
   try {
     state.config = await api("/api/config");
     await loadHome();
-    populateFilters();\n    if (window.lucide) window.lucide.createIcons();
+    populateFilters();
+    if (window.lucide) window.lucide.createIcons();
   } catch (error) {
     toast(error.message);
   }

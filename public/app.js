@@ -166,52 +166,66 @@ function renderPipeline() {
   }).join("");
 }
 
+const opportunityRecommendations = (lead) => {
+  const kind = String(lead.industry || "").toLowerCase();
+  const items = [];
+  const add = (gap, service, reason) => items.push({gap,service,reason});
+  if (!lead.website && !lead.verifiedWebsite) add("No website is recorded in the map listing","Website design and development","Verify the business online first; a website may improve credibility and make services easier to discover.");
+  if (!lead.facebook && !lead.instagram && !lead.linkedin && !lead.tiktok) add("No social profile is recorded in this directory","Digital presence and social media setup","Search the business name on relevant platforms before concluding it has no social presence.");
+  if (/restaurant|food|cafe|hotel|accommodation/.test(kind)) add("Online ordering or booking journey may be worth reviewing","Ordering, booking or enquiry system","Ask how customers currently place orders or make bookings.");
+  else if (/school|college|education/.test(kind)) add("Admissions information and enquiries may be handled manually","School website and admissions enquiry system","Review the current admissions process before proposing a solution.");
+  else if (/clinic|medical|health|dental|pharmacy|hospital/.test(kind)) add("Appointment information may be difficult to access online","Healthcare website and appointment enquiry system","Confirm current booking processes and applicable requirements.");
+  else if (/real estate|property/.test(kind)) add("Property listings and enquiries may be spread across channels","Property listing website and lead management","Review existing listing channels and enquiry handling.");
+  else if (/retail|fashion|clothes|electronics|furniture|shop/.test(kind)) add("Customers may have limited ways to browse products remotely","E-commerce website or online catalogue","Check whether the business already sells through social commerce or marketplaces.");
+  else add("Online visibility and customer enquiry routes should be reviewed","Business website, digital marketing or automation","Ask how the business currently attracts and manages customers.");
+  return items;
+};
+
+function renderDetailTab(tab = "overview") {
+  const lead = state.currentLead;
+  if (!lead) return;
+  const tabs = [["overview","Overview"],["presence","Digital presence"],["opportunities","Opportunity analysis"],["services","CroppTech services"],["notes","Research notes"]];
+  const recommendations = opportunityRecommendations(lead);
+  let content = "";
+  if (tab === "overview") {
+    const rows = [["Category",lead.industry],["Address",lead.address],["City",lead.city],["Phone",lead.phone],["Public email",lead.publicEmail],["Opening hours",lead.openingHours]];
+    content = '<section class="detail-section"><h3>BUSINESS INFORMATION</h3>' + rows.map(row => '<div class="detail-field"><span>'+escapeHtml(row[0])+'</span><span>'+escapeHtml(row[1] || "Not recorded")+'</span></div>').join("") + '<p class="detail-description">'+escapeHtml(lead.businessDescription || ("Directory classification: "+(lead.industry || "Business")+". A verified description has not yet been added. Research its actual products and services before outreach."))+'</p></section><section class="detail-section"><h3>ONLINE PROFILES & SOURCES</h3><div class="detail-links">'+(lead.website?'<a target="_blank" rel="noreferrer" href="'+escapeHtml(lead.website)+'">Website ↗</a>':"")+(lead.facebook?'<a target="_blank" rel="noreferrer" href="'+escapeHtml(lead.facebook)+'">Facebook ↗</a>':"")+(lead.instagram?'<a target="_blank" rel="noreferrer" href="'+escapeHtml(lead.instagram)+'">Instagram ↗</a>':"")+(lead.linkedin?'<a target="_blank" rel="noreferrer" href="'+escapeHtml(lead.linkedin)+'">LinkedIn ↗</a>':"")+(lead.tiktok?'<a target="_blank" rel="noreferrer" href="'+escapeHtml(lead.tiktok)+'">TikTok ↗</a>':"")+'<a target="_blank" rel="noreferrer" href="'+escapeHtml(lead.osmUrl || "#")+'">OpenStreetMap source ↗</a></div></section>';
+  } else if (tab === "presence") {
+    content = '<section class="detail-section"><h3>DIGITAL PRESENCE REVIEW</h3><div class="detail-field"><span>Website in map data</span><span>'+(lead.website?"Recorded":"Not recorded — verify independently")+'</span></div><div class="detail-field"><span>Website verified by CroppTech</span><span>'+(lead.verifiedWebsite?"Yes":"Not yet")+'</span></div><div class="detail-field"><span>Public email</span><span>'+(lead.publicEmail?"Available":"Not recorded")+'</span></div><div class="detail-field"><span>Social profiles recorded</span><span>'+[lead.facebook&&"Facebook",lead.instagram&&"Instagram",lead.linkedin&&"LinkedIn",lead.tiktok&&"TikTok"].filter(Boolean).join(", ")+'</span></div><p class="detail-muted">These are directory-data observations, not a live audit of the business website, search ranking or social activity. Verify before treating an item as a weakness.</p><label class="detail-label">Verified website<input class="detail-wide-input" id="verifiedWebsiteInput" type="url" placeholder="https://example.com" value="'+escapeHtml(lead.verifiedWebsite || "")+'"></label><button class="button button-red" id="saveWebsite" type="button">Save website</button></section>';
+  } else if (tab === "opportunities") {
+    content = '<section class="detail-section"><h3>POTENTIAL BUSINESS GAPS</h3><p class="detail-muted">These are research prompts inferred from category and directory fields, not confirmed shortcomings.</p><div class="opportunity-list">'+recommendations.map((item,i)=>'<article class="opportunity-card"><b class="opportunity-number">'+(i+1)+'</b><div><strong>'+escapeHtml(item.gap)+'</strong><p>'+escapeHtml(item.reason)+'</p><span class="opportunity-service">Possible service: '+escapeHtml(item.service)+'</span></div></article>').join("")+'</div></section>';
+  } else if (tab === "services") {
+    const services = [...new Set(recommendations.map(item=>item.service))];
+    content = '<section class="detail-section"><h3>CROPPTECH SERVICE FIT</h3><p class="detail-muted">Select services worth exploring after verifying the business needs.</p><div class="service-check-list">'+services.map(service=>'<label><input type="checkbox" name="recommendedServices" value="'+escapeHtml(service)+'" '+((lead.recommendedServices || []).includes(service)?"checked":"")+'><span><strong>'+escapeHtml(service)+'</strong><small>Potential fit — discuss needs before making a proposal.</small></span></label>').join("")+'</div><label class="detail-label">Service rationale<textarea id="serviceRationale" class="detail-wide-textarea" placeholder="Record verified needs and why this service may help…">'+escapeHtml(lead.serviceRationale || "")+'</textarea></label><button class="button button-red" id="saveOpportunity" type="button">Save service assessment</button></section>';
+  } else {
+    content = '<section class="detail-section"><h3>RESEARCH NOTES</h3><label class="detail-label">Verified business description<textarea id="businessDescriptionInput" class="detail-wide-textarea" placeholder="What does the business actually do? Add only verified information…">'+escapeHtml(lead.businessDescription || "")+'</textarea></label><label class="detail-label">Research notes<textarea id="researchNotesInput" class="detail-wide-textarea" placeholder="Decision maker, evidence, questions to ask, follow-up date…">'+escapeHtml(lead.notes || "")+'</textarea></label><label class="detail-label">Qualification<select id="qualificationInput">'+["New","Researching","Qualified","Not a fit"].map(v=>'<option '+((lead.qualification||"New")===v?"selected":"")+'>'+v+'</option>').join("")+'</select></label><label class="detail-label">Outreach status<select id="outreachStatusInput">'+["Not contacted","Contacted","Follow-up","Replied","Won","Not interested"].map(v=>'<option '+((lead.outreachStatus||"Not contacted")===v?"selected":"")+'>'+v+'</option>').join("")+'</select></label><button class="button button-red" id="saveResearch" type="button">Save research and tracking</button></section><p class="fine-print">Save relevant information supported by reliable sources.</p>';
+  }
+  $("#detailContent").innerHTML = '<h2 class="detail-title" id="detailName">'+escapeHtml(lead.name)+'</h2><p class="detail-subtitle">'+escapeHtml(lead.industry)+' · '+escapeHtml(lead.city)+', Nigeria</p><div class="detail-tabs" role="tablist">'+tabs.map(([id,label])=>'<button type="button" class="detail-tab '+(id===tab?"active":"")+'" data-detail-tab="'+id+'">'+label+'</button>').join("")+'</div><div class="detail-tab-panel">'+content+'</div>';
+}
+
 function openDetail(id) {
-  const lead = state.leads.find((item) => item.id === id) || state.filtered.find((item) => item.id === id);
+  const lead = state.leads.find(item=>item.id===id) || state.filtered.find(item=>item.id===id);
   if (!lead) return;
   state.currentLead = lead;
-  const social = [
-    ["Facebook", lead.facebook], ["Instagram", lead.instagram], ["LinkedIn", lead.linkedin], ["TikTok", lead.tiktok]
-  ].filter(([, url]) => url);
-  $("#detailContent").innerHTML = `
-    <h2 class="detail-title" id="detailName">${escapeHtml(lead.name)}</h2>
-    <p class="detail-subtitle">${escapeHtml(lead.industry)} · ${escapeHtml(lead.city)}, Nigeria</p>
-    <div class="detail-links">
-      <a href="${escapeHtml(lead.osmUrl)}" target="_blank" rel="noreferrer">OpenStreetMap source ↗</a>
-      ${lead.publicEmail ? `<a href="mailto:${escapeHtml(lead.publicEmail)}">Email business ↗</a>` : ""}
-      ${lead.phone ? `<a href="tel:${escapeHtml(lead.phone)}">Call business ↗</a>` : ""}
-      ${social.map(([label, url]) => `<a href="${escapeHtml(url.startsWith("http") ? url : "https://" + url)}" target="_blank" rel="noreferrer">${label} ↗</a>`).join("")}
-    </div>
-    <section class="detail-section"><h3>BUSINESS INFORMATION</h3>
-      <div class="detail-field"><span>Address</span><span>${escapeHtml(lead.address || "Not mapped")}</span></div>
-      <div class="detail-field"><span>Phone</span><span>${escapeHtml(lead.phone || "Not mapped")}</span></div>
-      <div class="detail-field"><span>Public email</span><span>${escapeHtml(lead.publicEmail || "Not mapped")}</span></div>
-      <div class="detail-field"><span>Website in map</span><span>${lead.website ? escapeHtml(lead.website) : "No website recorded — verify independently"}</span></div>
-      <div class="detail-field"><span>Source</span><span>OpenStreetMap</span></div>
-    </section>
-    <section class="detail-section"><h3>RESEARCH & OUTREACH TRACKING</h3>
-      <form class="detail-form" id="leadEditForm">
-        <label>Qualification
-          <select name="qualification">
-            ${["New", "Researching", "Qualified", "Not a fit"].map((v) => `<option ${(lead.qualification || "New") === v ? "selected" : ""}>${v}</option>`).join("")}
-          </select>
-        </label>
-        <label>Outreach status
-          <select name="outreachStatus">
-            ${["Not contacted", "Contacted", "Follow-up", "Replied", "Won", "Not interested"].map((v) => `<option ${(lead.outreachStatus || "Not contacted") === v ? "selected" : ""}>${v}</option>`).join("")}
-          </select>
-        </label>
-        <label>Verified website (if you find one)
-          <input name="verifiedWebsite" type="url" placeholder="https://example.com" value="${escapeHtml(lead.verifiedWebsite || "")}">
-        </label>
-        <label>Research notes
-          <textarea name="notes" placeholder="Business activity, decision maker, opportunity, follow-up date…">${escapeHtml(lead.notes || "")}</textarea>
-        </label>
-        <button class="button button-red" type="submit">Save prospect updates</button>
-      </form>
-    </section>
-    <p class="fine-print">A missing OpenStreetMap website tag is not confirmation that this business has no website. Verify its online presence before qualifying or contacting it.</p>`;
+  renderDetailTab("overview");
   $("#detailBackdrop").hidden = false;
+}
+
+async function updateCurrentLead(payload) {
+  const lead = state.currentLead;
+  if (!lead) return;
+  try {
+    const result = await api("/api/leads/" + encodeURIComponent(lead.id), {method:"PATCH",body:JSON.stringify(payload)});
+    const index = state.leads.findIndex(item=>item.id===lead.id);
+    if (index>=0) state.leads[index]=result.lead;
+    state.currentLead=result.lead;
+    const tab=document.querySelector(".detail-tab.active")?.dataset.detailTab || "overview";
+    renderDetailTab(tab);
+    renderRecent();
+    if ($("#page-leads").classList.contains("active")) await loadLeads();
+    if ($("#page-pipeline").classList.contains("active")) renderPipeline();
+    toast("Business profile updated.");
+  } catch(error) { toast(error.message); }
 }
 
 async function saveLead(event) {
@@ -323,7 +337,13 @@ function bindEvents() {
   $$("[data-close]").forEach((button) => button.addEventListener("click", () => { $("#" + button.dataset.close).hidden = true; }));
   $("#closeDetail").addEventListener("click", () => $("#detailBackdrop").hidden = true);
   $("#detailBackdrop").addEventListener("click", (event) => { if (event.target === $("#detailBackdrop")) $("#detailBackdrop").hidden = true; });
-  $("#detailContent").addEventListener("submit", saveLead);
+  $("#detailContent").addEventListener("click", async (event) => {
+    const tab=event.target.closest("[data-detail-tab]");
+    if(tab) return renderDetailTab(tab.dataset.detailTab);
+    if(event.target.closest("#saveWebsite")) await updateCurrentLead({verifiedWebsite:$("#verifiedWebsiteInput").value});
+    if(event.target.closest("#saveResearch")) await updateCurrentLead({businessDescription:$("#businessDescriptionInput").value,notes:$("#researchNotesInput").value,qualification:$("#qualificationInput").value,outreachStatus:$("#outreachStatusInput").value});
+    if(event.target.closest("#saveOpportunity")) await updateCurrentLead({recommendedServices:$('input[name="recommendedServices"]:checked').map(input=>input.value),serviceRationale:$("#serviceRationale").value});
+  });
   $("#leadsTable").addEventListener("click", (event) => {
     const button = event.target.closest("[data-open-lead]");
     if (button) openDetail(button.dataset.openLead);

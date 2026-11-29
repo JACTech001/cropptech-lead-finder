@@ -1,106 +1,123 @@
 # CroppTech Lead Finder
 
-A small Node.js command-line tool that searches Google Places API (New) for Nigerian businesses and exports listings for which Google did **not return a website URI**.
+A free-first Node.js command-line tool for discovering Nigerian business prospects using OpenStreetMap data. It uses Nominatim to find city boundaries and the Overpass API to search mapped businesses.
 
-## Important qualification
+**No Google API key, API key signup, or Google billing account is required.** The project uses Node.js built-in `fetch`; there are no npm runtime dependencies.
 
-A missing `websiteUri` is not proof that a business has no website. It means Google Places did not return one for that listing. Verify the business website manually before outreach.
+## What it finds
 
-Google Places does not return business email addresses through this search. The CSV therefore leaves email blank and labels the email status honestly. Add only publicly published business email addresses after checking an official website, business social profile, or reputable directory. Never guess email addresses.
+The tool searches OpenStreetMap for named businesses and services such as shops, offices, healthcare providers, schools, restaurants, hotels, trades, and other mapped business types. It exports listings where OpenStreetMap does not have a website recorded.
+
+It can also capture public contact details when they are present in map data:
+- Business phone number
+- Public email address
+- Website
+- Facebook, Instagram, LinkedIn and TikTok links
+- Address and map coordinates
+
+## Important: understand the data
+
+OpenStreetMap is a community-maintained map, not a complete business directory.
+
+- A business missing a website tag is **not confirmed to be without a website**. It means only that no website is recorded in OpenStreetMap.
+- Phone numbers, emails, social links and addresses may be missing or outdated.
+- Some businesses may not be mapped at all.
+- Treat every result as an unverified prospect. Independently research the business before outreach.
+
+This tool is for discovery, not proof that a company needs a website or CroppTech service.
 
 ## Requirements
 
 - Node.js 20 or newer
-- A Google Cloud project
-- Places API (New) enabled
-- An API key with appropriate restrictions and billing configured
+- Internet connection
 
-Check current Google Maps Platform pricing and quotas in your Google Cloud account. Do not assume a fixed free monthly credit.
+No Google Cloud project, API key, or billing account is needed.
 
-## Setup
+## Setup — Windows PowerShell
 
-### Windows PowerShell
+Clone the repository:
 
 ```powershell
-git clone <YOUR-REPOSITORY-URL>
+git clone https://github.com/JACTech001/cropptech-lead-finder.git
 cd cropptech-lead-finder
+```
+
+Install dependencies (there are currently none):
+
+```powershell
 npm install
-Copy-Item .env.example .env
-notepad .env
 ```
 
-Put your key in `.env`:
+Check the JavaScript:
 
-```env
-GOOGLE_PLACES_API_KEY=your_real_api_key
+```powershell
+npm run check
 ```
 
-Save the file.
+Run the lead finder:
 
-### macOS / Linux
-
-```bash
-git clone <YOUR-REPOSITORY-URL>
-cd cropptech-lead-finder
-npm install
-cp .env.example .env
-nano .env
-```
-
-Add your Google Places API key and save.
-
-## Run
-
-```bash
+```powershell
 npm start
 ```
 
-The program reads `config.json`, searches each industry/city combination, deduplicates place IDs, and writes timestamped CSV and JSON files into `output/`.
+## Setup — macOS / Linux
 
-## Customize searches
+```bash
+git clone https://github.com/JACTech001/cropptech-lead-finder.git
+cd cropptech-lead-finder
+npm install
+npm run check
+npm start
+```
 
-Edit `config.json`:
+## Configure your searches
 
-- `cities`: add or remove Nigerian cities.
-- `industries`: choose the business sectors to search.
-- `maxPagesPerSearch`: maximum number of result pages per query (up to 3 pages at 20 results each).
-- `requestDelayMs`: pause between search queries.
-- `pageDelayMs`: pause before requesting another page.
-- `maxRetries`: retry attempts for temporary failures.
+Open `config.json`.
 
-Start with a small set of cities and industries to control API usage. A nationwide configuration can create hundreds or thousands of requests.
+- `country`: country used when looking up city boundaries.
+- `cities`: cities to search.
+- `maxCitiesPerRun`: maximum number of cities searched in one run. The default is 5 to keep use of shared public services modest. Increase it gradually when needed; set it to the number of cities you want to process.
+- `nominatimDelayMs`: pause after geocoding. Keep this at 1000 ms or higher.
+- `overpassDelayMs`: pause between city searches. The default is 10 seconds.
+- `maxRetries` and `retryDelayMs`: retry settings for temporary service errors.
 
-## Output fields
+The tool processes one city at a time. It caches city boundaries in `cache/geocoding.json`, so later runs do not need to geocode the same city again.
 
-- Business name, industry, city and address
-- Public phone number (when returned)
-- Website status
-- Google rating and review count
-- Google Maps link and Place ID
-- Public email field (blank until separately verified)
-- Search queries that found the listing
+## Output
 
-## Responsible outreach
+Each run creates timestamped CSV and JSON files in `output/`, and refreshes:
 
-- Verify that the business is still operating.
-- Check its website independently before classifying it as website-less.
-- Use business contact details that are publicly provided for business enquiries.
-- Identify CroppTech clearly and personalize outreach.
-- Respect requests not to be contacted and applicable privacy / anti-spam laws.
-- Do not send large unsolicited email blasts.
+- `output/latest.csv`
+- `output/latest.json`
+
+The CSV is suitable for opening in Excel. It includes business name, industry, city, address, public phone and email, website status, social links, coordinates, and the OpenStreetMap source link.
+
+The tool saves progress after each city. If a later city fails, results collected from earlier cities remain in the output files.
+
+## Shared-service usage and attribution
+
+Nominatim and public Overpass instances are shared community services, not unlimited commercial APIs. This project deliberately uses sequential requests, delays, caching, and retries. Do not remove those safeguards or run many copies in parallel. For frequent or large-scale commercial use, use a provider that permits your usage or host your own OSM infrastructure.
+
+OpenStreetMap data is available under the Open Database License (ODbL). Give attribution when using or publishing the data: **© OpenStreetMap contributors** — https://www.openstreetmap.org/copyright.
+
+## Responsible prospecting
+
+- Verify the business is operating and independently check its website.
+- Use only publicly published business contact information.
+- Identify CroppTech clearly and explain why you are contacting the business.
+- Respect opt-out requests and applicable privacy and anti-spam laws.
+- Do not send bulk unsolicited messages.
 
 ## Troubleshooting
 
-**Missing API key**: ensure `.env` exists in the project root and the variable is named exactly `GOOGLE_PLACES_API_KEY`.
+**Could not find a map boundary:** try the official/common city name in `config.json`.
 
-**PERMISSION_DENIED**: check that Places API (New) is enabled and the key is valid.
+**HTTP 429 or 503:** a shared public service may be busy or rate-limiting requests. Wait before retrying; do not increase request frequency.
 
-**REQUEST_DENIED / billing errors**: review Google Cloud billing, API restrictions, and quotas.
+**Few results:** OpenStreetMap coverage varies by city and business category. Try another city and supplement results with manual research.
 
-**ZERO_RESULTS**: try a broader industry phrase or another city.
-
-**429 / quota errors**: reduce the number of searches and increase `requestDelayMs`.
+**No email or phone:** these details are often not present in map data. Do not guess them.
 
 ## Security
 
-Never commit `.env`, paste your API key into public chats, or put it in frontend/browser code. The `.gitignore` file excludes `.env`.
+The free-first version does not need a `.env` file or API secret. Do not add private credentials to the repository.

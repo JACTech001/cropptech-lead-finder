@@ -72,3 +72,27 @@ td{font-size:11px}
 .scan-status{border-radius:9px}
 @media(max-width:1100px){.sidebar{width:225px}.main-area{margin-left:225px}.page-view{padding-left:25px;padding-right:25px}.topbar{padding:0 25px}.discovery-layout{grid-template-columns:1fr}}
 @media(max-width:720px){.sidebar{width:260px}.main-area{margin-left:0}.page-view{padding:24px 15px}.topbar{padding:0 15px}.page-heading{align-items:flex-start}.page-heading>.button{width:100%}.discovery-layout{grid-template-columns:1fr}.discovery-panel,.discovery-guidance{padding:19px}.shortcut-row{padding:13px 0}.metric-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+
+/* Business intelligence profile */
+.detail-tabs{display:flex;gap:5px;overflow-x:auto;border-bottom:1px solid var(--line);margin:20px -2px 18px;padding:0 2px;scrollbar-width:thin}
+.detail-tab{flex:none;border:0;border-bottom:2px solid transparent;background:transparent;padding:11px 9px;color:#777;font:inherit;font-size:10px;font-weight:650;cursor:pointer}
+.detail-tab.active{color:var(--red);border-bottom-color:var(--red)}
+.detail-tab-panel{min-height:250px}
+.detail-description{font-size:11px;line-height:1.7;color:#555;background:#fafafa;border:1px solid var(--line);border-radius:7px;padding:12px;margin:14px 0 0}
+.detail-muted{font-size:10px;line-height:1.65;color:#777;margin:10px 0 14px}
+.detail-label{display:block;font-size:10px;font-weight:700;color:#555;margin:14px 0 7px}
+.detail-wide-input,.detail-wide-textarea{width:100%;border:1px solid #dedede;border-radius:6px;padding:11px;font:inherit;font-size:11px;color:var(--ink);background:#fff}
+.detail-wide-textarea{min-height:100px;resize:vertical;line-height:1.6}
+.opportunity-list{display:grid;gap:10px;margin-top:14px}
+.opportunity-card{display:flex;gap:12px;border:1px solid var(--line);border-radius:8px;padding:13px}
+.opportunity-number{font-size:10px;color:var(--red);padding-top:2px}
+.opportunity-card strong{font-size:11px;line-height:1.5}
+.opportunity-card p{font-size:10px;line-height:1.6;color:#777;margin:6px 0}
+.opportunity-service{display:inline-block;font-size:10px;font-weight:700;color:#7b2424;background:#fbf1f1;padding:5px 7px;border-radius:4px}
+.service-check-list{display:grid;gap:8px;margin:14px 0}
+.service-check-list label{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:7px;padding:11px;cursor:pointer}
+.service-check-list input{margin-top:2px;accent-color:var(--red)}
+.service-check-list span{display:grid;gap:4px}
+.service-check-list strong{font-size:11px}
+.service-check-list small{font-size:10px;color:#888;line-height:1.5}

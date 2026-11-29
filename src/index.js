@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const CONFIG_PATH = path.join(ROOT, "config.json");
@@ -325,7 +325,11 @@ async function main() {
   console.log("\nNext step: manually verify each business, its website, activity, and contact details before outreach.");
 }
 
-main().catch((error) => {
-  console.error(`Fatal error: ${error.message}`);
-  process.exitCode = 1;
-});
+export { readConfig, searchCity, deduplicate };
+
+if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
+  main().catch((error) => {
+    console.error(`Fatal error: ${error.message}`);
+    process.exitCode = 1;
+  });
+}

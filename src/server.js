@@ -75,12 +75,14 @@ function getSummary(leads) {
   const emailCount = leads.filter((lead) => lead.publicEmail).length;
   const phoneCount = leads.filter((lead) => lead.phone).length;
   const qualified = leads.filter((lead) => lead.qualification === "Qualified").length;
+  const verified = leads.filter((lead) => lead.activeBusiness === true).length;
   const contacted = leads.filter((lead) => !["Not contacted", undefined, null].includes(lead.outreachStatus)).length;
   return {
     total: leads.length,
     withEmail: emailCount,
     withPhone: phoneCount,
     qualified,
+    verified,
     contacted,
     target: 200,
     cities: new Set(leads.map((lead) => lead.city)).size

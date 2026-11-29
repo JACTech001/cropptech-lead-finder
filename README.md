@@ -1,66 +1,48 @@
 # CroppTech Lead Finder
 
-A free-first Node.js command-line tool for discovering Nigerian business prospects using OpenStreetMap data. It uses Nominatim to find city boundaries and the Overpass API to search mapped businesses.
+CroppTech Lead Finder is a free-first Nigerian business prospect discovery tool with a local browser dashboard. It uses OpenStreetMap's Nominatim and Overpass services; no Google API key, Google Cloud billing account, or paid API is required.
 
-**No Google API key, API key signup, or Google billing account is required.** The project uses Node.js built-in `fetch`; there are no npm runtime dependencies.
+## Dashboard features
 
-## What it finds
+- Overview with a 200-prospect target and contact metrics.
+- City selection for Nigerian business discovery.
+- Prospect database with search and filters for city, industry, qualification, and public email availability.
+- Prospect details with mapped public contact details and OpenStreetMap source.
+- Research qualification and outreach tracking.
+- Notes and a field for a website verified through independent research.
+- CSV and JSON exports.
+- Persistent local prospect data in `data/leads.json`.
 
-The tool searches OpenStreetMap for named businesses and services such as shops, offices, healthcare providers, schools, restaurants, hotels, trades, and other mapped business types. It exports listings where OpenStreetMap does not have a website recorded.
-
-It can also capture public contact details when they are present in map data:
-- Business phone number
-- Public email address
-- Website
-- Facebook, Instagram, LinkedIn and TikTok links
-- Address and map coordinates
-
-## Important: understand the data
-
-OpenStreetMap is a community-maintained map, not a complete business directory.
-
-- A business missing a website tag is **not confirmed to be without a website**. It means only that no website is recorded in OpenStreetMap.
-- Phone numbers, emails, social links and addresses may be missing or outdated.
-- Some businesses may not be mapped at all.
-- Treat every result as an unverified prospect. Independently research the business before outreach.
-
-This tool is for discovery, not proof that a company needs a website or CroppTech service.
+The dashboard is designed for local use on the computer running the application. The server binds to `127.0.0.1`, not to a public network interface.
 
 ## Requirements
 
 - Node.js 20 or newer
-- Internet connection
+- Internet connection for OpenStreetMap discovery
 
-No Google Cloud project, API key, or billing account is needed.
+No third-party npm runtime packages are required.
 
-## Setup — Windows PowerShell
+## Windows PowerShell setup
 
 Clone the repository:
 
 ```powershell
 git clone https://github.com/JACTech001/cropptech-lead-finder.git
 cd cropptech-lead-finder
-```
-
-Install dependencies (there are currently none):
-
-```powershell
 npm install
-```
-
-Check the JavaScript:
-
-```powershell
 npm run check
-```
-
-Run the lead finder:
-
-```powershell
 npm start
 ```
 
-## Setup — macOS / Linux
+Open this address in your browser:
+
+```text
+http://localhost:4173
+```
+
+Keep the PowerShell terminal running while using the dashboard. To stop the local server, press `Ctrl + C` in that terminal.
+
+## macOS / Linux setup
 
 ```bash
 git clone https://github.com/JACTech001/cropptech-lead-finder.git
@@ -70,33 +52,51 @@ npm run check
 npm start
 ```
 
-## Configure your searches
+Then open `http://localhost:4173`.
 
-Open `config.json`.
+## Discovering prospects
 
-- `country`: country used when looking up city boundaries.
-- `cities`: cities to search.
-- `maxCitiesPerRun`: maximum number of cities searched in one run. The default is 5 to keep use of shared public services modest. Increase it gradually when needed; set it to the number of cities you want to process.
-- `nominatimDelayMs`: pause after geocoding. Keep this at 1000 ms or higher.
-- `overpassDelayMs`: pause between city searches. The default is 10 seconds.
-- `maxRetries` and `retryDelayMs`: retry settings for temporary service errors.
+1. Open the dashboard and choose **Find prospects**.
+2. Select the cities you want to search.
+3. Start discovery. Cities are processed sequentially and the dashboard displays progress.
+4. Open **All prospects** to search and filter the saved businesses.
+5. Open a prospect to review its mapped details, record your research, qualify it, and track outreach.
 
-The tool processes one city at a time. It caches city boundaries in `cache/geocoding.json`, so later runs do not need to geocode the same city again.
+The dashboard initially selects five cities for a first run. You can select more or all 30 configured cities. Large runs can take time because public map services are shared community infrastructure and the tool deliberately pauses between city searches.
 
-## Output
+## Configuring cities
 
-Each run creates timestamped CSV and JSON files in `output/`, and refreshes:
+Edit `config.json` to change the country, city list, service endpoints, retry settings, and request delays. The dashboard reads the configured city list when it starts.
 
-- `output/latest.csv`
-- `output/latest.json`
+The CLI scanner remains available:
 
-The CSV is suitable for opening in Excel. It includes business name, industry, city, address, public phone and email, website status, social links, coordinates, and the OpenStreetMap source link.
+```powershell
+npm run scan
+```
 
-The tool saves progress after each city. If a later city fails, results collected from earlier cities remain in the output files.
+The CLI writes timestamped CSV and JSON files to `output/`.
 
-## Shared-service usage and attribution
+## Prospect data and backups
 
-Nominatim and public Overpass instances are shared community services, not unlimited commercial APIs. This project deliberately uses sequential requests, delays, caching, and retries. Do not remove those safeguards or run many copies in parallel. For frequent or large-scale commercial use, use a provider that permits your usage or host your own OSM infrastructure.
+The browser dashboard stores research and outreach changes in:
+
+```text
+data/leads.json
+```
+
+This file is local to your computer and is intentionally excluded from Git. Back it up if you want to preserve your prospect database when moving computers or reinstalling the project. CSV and JSON exports are available from the dashboard.
+
+## What "no website" means
+
+The discovery query includes businesses that have no website recorded in their OpenStreetMap tags. This is **not proof that a business has no website**. A business may have a website that has not been added to the map.
+
+The dashboard labels this as "Not recorded" and asks you to verify independently. Use the verified website field to record what you find. Do not pitch a business as having no website until you have checked.
+
+OpenStreetMap contact data can be incomplete or outdated. A missing email or phone number does not mean the business has no public contact channel. Treat every listing as an unverified prospect and confirm that the business is active before outreach.
+
+## Shared-service use and attribution
+
+Nominatim and public Overpass instances are shared community services, not unlimited commercial APIs. The application uses sequential city searches, delays, geocoding cache, and retry handling. Do not run many copies in parallel or remove these safeguards. For frequent, large-scale commercial use, use a provider whose terms support your usage or host your own OSM infrastructure.
 
 OpenStreetMap data is available under the Open Database License (ODbL). Give attribution when using or publishing the data: **© OpenStreetMap contributors** — https://www.openstreetmap.org/copyright.
 
@@ -110,7 +110,7 @@ OpenStreetMap data is available under the Open Database License (ODbL). Give att
 
 ## Troubleshooting
 
-**Could not find a map boundary:** try the official/common city name in `config.json`.
+**Port 4173 is already in use:** close the other process or start with a different port, for example `$env:PORT=4174; npm start`, then open `http://localhost:4174`.
 
 **HTTP 429 or 503:** a shared public service may be busy or rate-limiting requests. Wait before retrying; do not increase request frequency.
 
@@ -120,4 +120,4 @@ OpenStreetMap data is available under the Open Database License (ODbL). Give att
 
 ## Security
 
-The free-first version does not need a `.env` file or API secret. Do not add private credentials to the repository.
+The local dashboard does not require credentials or API secrets. It is not an internet-hosted multi-user CRM. Do not expose its local server publicly without adding proper authentication and security controls.

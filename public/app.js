@@ -4,6 +4,7 @@ const state = {
   leads: [],
   filtered: [],
   currentLead: null,
+  scan: { discovered: 0 },
   scanTimer: null
 };
 
@@ -53,6 +54,7 @@ function populateDiscoveryInfo() {
 
 function renderSummary() {
   const s = state.summary;
+  $("#metricDiscovered").textContent = (state.scan?.discovered || 0).toLocaleString();
   $("#metricTotal").textContent = s.total.toLocaleString();
   $("#metricEmails").textContent = s.withEmail.toLocaleString();
   $("#metricPhones").textContent = s.withPhone.toLocaleString();
@@ -86,6 +88,7 @@ function renderRecent() {
 async function refreshSummary() {
   const data = await api("/api/summary");
   state.summary = data.summary;
+  state.scan = data.scan || { discovered: 0 };
   renderSummary();
   updateScanStatus(data.scan);
 }
@@ -96,6 +99,7 @@ async function loadHome() {
     api("/api/leads")
   ]);
   state.summary = summary.summary;
+  state.scan = summary.scan || { discovered: 0 };
   state.leads = leads.leads;
   renderSummary();
   renderRecent();
@@ -312,6 +316,7 @@ async function pollScan() {
   try {
     const data = await api("/api/summary");
     state.summary = data.summary;
+    state.scan = data.scan || { discovered: 0 };
     renderSummary();
     updateScanStatus(data.scan);
     const leads = await api("/api/leads");
@@ -380,6 +385,7 @@ async function init() {
     try {
       const data = await api("/api/summary");
       state.summary = data.summary;
+      state.scan = data.scan || { discovered: 0 };
       renderSummary();
       if (data.scan?.running) updateScanStatus(data.scan);
     } catch {}

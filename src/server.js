@@ -106,11 +106,18 @@ async function runScan(cities) {
     scanState.currentCity = city;
     scanState.message = `Searching ${city} on OpenStreetMap…`;
     try {
+      console.log(`\n[Lead Finder] Starting prospect search for ${city}, Nigeria.`);
       const discovered = await searchCity(city, "Nigeria", readConfig());
       const byId = new Map(existing.map((lead) => [leadId(lead), lead]));
+      let newRecords = 0;
+      let refreshedRecords = 0;
+
       for (const fresh of discovered) {
         const id = leadId(fresh);
         const previous = byId.get(id);
+        if (previous) refreshedRecords += 1;
+        else newRecords += 1;
+
         byId.set(id, {
           ...fresh,
           id,
@@ -118,17 +125,36 @@ async function runScan(cities) {
           outreachStatus: previous?.outreachStatus || "Not contacted",
           notes: previous?.notes || "",
           verifiedWebsite: previous?.verifiedWebsite || "",
+          activeBusiness: previous?.activeBusiness || false,
+          businessDescription: previous?.businessDescription || "",
+          serviceRationale: previous?.serviceRationale || "",
+          recommendedServices: previous?.recommendedServices || [],
           lastDiscoveredAt: new Date().toISOString()
         });
       }
+
       existing = [...byId.values()];
       saveLeads(existing);
+
+      console.log(`[Lead Finder] ${city}: ${discovered.length} potential listings returned.`);
+      console.log(`[Lead Finder] ${newRecords} new records saved; ${refreshedRecords} existing records refreshed.`);
+      if (discovered.length) {
+        console.log("[Lead Finder] Sample businesses found:");
+        for (const lead of discovered.slice(0, 8)) {
+          console.log(`  • ${lead.name} | ${lead.industry} | Email: ${lead.publicEmail || "not listed"} | Phone: ${lead.phone || "not listed"}`);
+        }
+        if (discovered.length > 8) console.log(`  ...and ${discovered.length - 8} more listings in this city.`);
+      } else {
+        console.log(`[Lead Finder] No eligible listings returned for ${city} in this search.`);
+      }
+      console.log(`[Lead Finder] Total saved prospect records: ${existing.length}.`);
     } catch (error) {
+      console.error(`[Lead Finder] Search failed for ${city}: ${error.message}`);
       scanState.errors.push({ city, message: error.message });
     }
 
     scanState.completed += 1;
-    scanState.message = `Finished ${city}. ${existing.length} saved prospects in your database.`;
+    scanState.message = `Finished ${city}. ${existing.length} saved prospect records in your database.`;
     if (scanState.completed < cities.length) {
       await sleep(readConfig().overpassDelayMs || 10000);
     }

@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#a40000">
+  <title>CroppTech Lead Finder</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar">
+      <a class="brand" href="#" aria-label="CroppTech Lead Finder home">
+        <span class="brand-mark">C</span>
+        <span class="brand-copy"><strong>CroppTech</strong><small>LEAD FINDER</small></span>
+      </a>
+      <div class="workspace-label">PROSPECTING</div>
+      <nav class="main-nav" aria-label="Main navigation">
+        <button class="nav-link active" data-page="overview"><span class="nav-icon">◫</span> Overview</button>
+        <button class="nav-link" data-page="leads"><span class="nav-icon">◎</span> All prospects <span class="nav-count" id="navLeadCount">0</span></button>
+        <button class="nav-link" data-page="pipeline"><span class="nav-icon">⇢</span> Outreach pipeline</button>
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="source-note"><span class="source-dot"></span><span>Free discovery source<br><strong>OpenStreetMap</strong></span></div>
+        <div class="sidebar-footer">© CroppTech · Lead Finder</div>
+      </div>
+    </aside>
+
+    <main class="main-area">
+      <header class="topbar">
+        <button class="mobile-menu" id="mobileMenu" aria-label="Open navigation">☰</button>
+        <div class="breadcrumb"><span>Workspace</span><b>/</b><strong id="pageCrumb">Overview</strong></div>
+        <div class="top-actions">
+          <span class="connection"><i></i> Local database</span>
+          <button class="button button-dark button-small" id="topScan">＋ Find prospects</button>
+        </div>
+      </header>
+
+      <section class="page-view active" id="page-overview">
+        <div class="page-heading">
+          <div><p class="eyebrow">CROPPTTECH BUSINESS DEVELOPMENT</p><h1>Prospecting overview</h1><p class="subheading">Discover promising businesses, verify their details and manage your outreach.</p></div>
+          <button class="button button-red" id="heroScan">＋ Start a discovery run</button>
+        </div>
+
+        <div class="target-strip">
+          <div class="target-copy"><span class="target-label">YOUR PROSPECTING TARGET</span><strong><span id="targetCount">0</span> <small>/ 200 businesses</small></strong></div>
+          <div class="target-track"><span id="targetProgress"></span></div>
+          <span class="target-percent" id="targetPercent">0%</span>
+        </div>
+
+        <div class="metric-grid">
+          <article class="metric-card"><div class="metric-top"><span>Total prospects</span><span class="metric-symbol">◎</span></div><strong id="metricTotal">0</strong><small>Saved in your database</small></article>
+          <article class="metric-card"><div class="metric-top"><span>Public emails</span><span class="metric-symbol">✉</span></div><strong id="metricEmails">0</strong><small>Ready for further verification</small></article>
+          <article class="metric-card"><div class="metric-top"><span>Phone numbers</span><span class="metric-symbol">⌕</span></div><strong id="metricPhones">0</strong><small>Publicly listed contacts</small></article>
+          <article class="metric-card"><div class="metric-top"><span>Qualified prospects</span><span class="metric-symbol">✓</span></div><strong id="metricQualified">0</strong><small>Marked as qualified by you</small></article>
+        </div>
+
+        <div class="content-grid">
+          <section class="panel discovery-panel">
+            <div class="panel-heading"><div><p class="eyebrow">DISCOVERY</p><h2>Find businesses across Nigeria</h2></div><span class="live-label"><i></i> Free-first search</span></div>
+            <p class="panel-description">Search mapped businesses by city. Results are saved to your prospect database so you can review and work on them later.</p>
+            <div class="discovery-facts"><div><strong>30</strong><span>Configured cities</span></div><div><strong>Multiple</strong><span>Business categories</span></div><div><strong>₦0</strong><span>Google API fees</span></div></div>
+            <button class="button button-red" id="discoveryScan">Choose cities to search <span>→</span></button>
+            <p class="fine-print">OpenStreetMap coverage varies. A website missing from map data is not proof that the business has no website.</p>
+          </section>
+          <section class="panel activity-panel">
+            <div class="panel-heading"><div><p class="eyebrow">YOUR WORKFLOW</p><h2>Prospect activity</h2></div><button class="text-button" data-goto="pipeline">View pipeline →</button></div>
+            <div class="activity-list">
+              <div class="activity-item"><span class="activity-icon">01</span><div><strong>Discover</strong><p>Find businesses with no website recorded in OpenStreetMap.</p></div></div>
+              <div class="activity-item"><span class="activity-icon">02</span><div><strong>Verify</strong><p>Check that each business is active and research its actual website.</p></div></div>
+              <div class="activity-item"><span class="activity-icon">03</span><div><strong>Qualify</strong><p>Prioritise businesses that could benefit from CroppTech services.</p></div></div>
+              <div class="activity-item"><span class="activity-icon">04</span><div><strong>Reach out</strong><p>Track conversations, follow-ups and outcomes in one place.</p></div></div>
+            </div>
+          </section>
+        </div>
+
+        <section class="panel recent-panel">
+          <div class="panel-heading"><div><p class="eyebrow">RECENTLY ADDED</p><h2>Latest prospects</h2></div><button class="text-button" data-goto="leads">View all prospects →</button></div>
+          <div id="recentLeads" class="recent-list"><div class="empty-state">Your discovered prospects will appear here.</div></div>
+        </section>
+        <p class="attribution">Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a></p>
+      </section>
+
+      <section class="page-view" id="page-leads">
+        <div class="page-heading compact-heading"><div><p class="eyebrow">YOUR DATABASE</p><h1>All prospects</h1><p class="subheading">Search, filter, review and update your business prospects.</p></div><div class="heading-actions"><a class="button button-outline" href="/api/export.csv">↓ Export CSV</a><a class="button button-outline" href="/api/export.json">↓ JSON</a></div></div>
+        <div class="filter-bar">
+          <label class="search-box"><span>⌕</span><input id="searchInput" type="search" placeholder="Search business, contact, city…"></label>
+          <select id="cityFilter"><option value="">All cities</option></select>
+          <select id="industryFilter"><option value="">All industries</option></select>
+          <select id="qualificationFilter"><option value="">All qualifications</option><option>New</option><option>Researching</option><option>Qualified</option><option>Not a fit</option></select>
+          <label class="email-filter"><input type="checkbox" id="emailOnly"> Has public email</label>
+        </div>
+        <div class="table-summary"><span id="resultCount">0 prospects</span><span>Prioritised by public email availability</span></div>
+        <div class="table-wrap">
+          <table><thead><tr><th>BUSINESS</th><th>LOCATION</th><th>PUBLIC CONTACT</th><th>WEBSITE STATUS</th><th>QUALIFICATION</th><th></th></tr></thead><tbody id="leadsTable"><tr><td colspan="6" class="table-empty">No prospects yet. Start a discovery run to populate your database.</td></tr></tbody></table>
+        </div>
+        <p class="attribution">Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a></p>
+      </section>
+
+      <section class="page-view" id="page-pipeline">
+        <div class="page-heading"><div><p class="eyebrow">BUSINESS DEVELOPMENT</p><h1>Outreach pipeline</h1><p class="subheading">Keep track of who you have contacted and what needs your attention.</p></div><button class="button button-outline" data-goto="leads">Browse prospects →</button></div>
+        <div class="pipeline-grid" id="pipelineGrid"></div>
+        <section class="panel pipeline-help"><p class="eyebrow">KEEP YOUR PIPELINE CURRENT</p><h2>Move prospects forward as you work.</h2><p>Open any prospect to update its qualification, contact status and notes. Your changes are saved locally on this computer.</p></section>
+      </section>
+    </main>
+  </div>
+
+  <div class="modal-backdrop" id="scanModal" hidden>
+    <section class="modal scan-modal" role="dialog" aria-modal="true" aria-labelledby="scanTitle">
+      <div class="modal-heading"><div><p class="eyebrow">OPENSTREETMAP DISCOVERY</p><h2 id="scanTitle">Choose cities to search</h2><p>Select the Nigerian cities you want to include in this run.</p></div><button class="icon-button" data-close="scanModal" aria-label="Close">×</button></div>
+      <div class="selection-tools"><span id="selectedCityCount">5 cities selected</span><div><button class="text-button" id="selectAllCities">Select all</button><button class="text-button" id="clearCities">Clear</button></div></div>
+      <div class="city-grid" id="cityGrid"><span>Loading cities…</span></div>
+      <div class="scan-notice"><strong>Shared public map services</strong><p>Searches run one city at a time with pauses between requests. Selecting all 30 cities can take a while. Results are saved as each city finishes.</p></div>
+      <div class="modal-actions"><button class="button button-outline" data-close="scanModal">Cancel</button><button class="button button-red" id="runScan">Start discovery</button></div>
+    </section>
+  </div>
+
+  <div class="drawer-backdrop" id="detailBackdrop" hidden>
+    <aside class="detail-drawer" role="dialog" aria-modal="true" aria-labelledby="detailName">
+      <div class="drawer-top"><span class="eyebrow">PROSPECT DETAILS</span><button class="icon-button" id="closeDetail" aria-label="Close">×</button></div>
+      <div id="detailContent"></div>
+    </aside>
+  </div>
+
+  <div class="scan-status" id="scanStatus" hidden>
+    <div class="scan-status-top"><span class="scan-pulse"></span><strong id="scanStatusTitle">Discovery in progress</strong><button id="hideScanStatus" aria-label="Hide status">×</button></div>
+    <p id="scanStatusMessage">Preparing your search…</p><div class="progress-track"><span id="scanProgress"></span></div><small id="scanProgressText">0 of 0 cities completed</small>
+  </div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="/app.js" defer></script>
+</body>
+</html>

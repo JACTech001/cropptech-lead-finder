@@ -1,12 +1,13 @@
 {
   "name": "cropptech-lead-finder",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "private": true,
   "type": "module",
-  "description": "Free-first Nigerian business prospect discovery using OpenStreetMap.",
+  "description": "CroppTech business prospect discovery and lead management dashboard using OpenStreetMap.",
   "scripts": {
-    "start": "node src/index.js",
-    "check": "node --check src/index.js"
+    "start": "node src/server.js",
+    "scan": "node src/index.js",
+    "check": "node --check src/index.js && node --check src/server.js"
   },
   "engines": {
     "node": ">=20"

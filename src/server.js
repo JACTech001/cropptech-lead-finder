@@ -25,6 +25,7 @@ const allowedOutreach = ["Not contacted", "Contacted", "Follow-up", "Replied", "
 
 let scanState = {
   running: false,
+  discovered: 0,
   completed: 0,
   total: 0,
   currentCity: "",

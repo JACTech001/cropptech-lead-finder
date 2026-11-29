@@ -138,7 +138,7 @@ function renderLeads() {
       <td>${escapeHtml(lead.city)}<small>${escapeHtml(lead.address || "Address not mapped")}</small></td>
       <td>${lead.publicEmail ? `<a class="email-link" href="mailto:${escapeHtml(lead.publicEmail)}">${escapeHtml(lead.publicEmail)}</a>` : '<span class="email-missing">No public email mapped</span>'}
         <small>${lead.phone ? escapeHtml(lead.phone) : "No phone mapped"}</small></td>
-      <td><span class="status-pill">Not recorded</span><small>Verify independently</small></td>
+      <td><span class="status-pill">${lead.verifiedWebsite ? "Website found" : "Not recorded"}</span><small>${lead.verifiedWebsite ? "Verified manually" : "Verify independently"}</small></td>
       <td><span class="status-pill ${qualificationClass(lead.qualification)}">${escapeHtml(lead.qualification || "New")}</span></td>
       <td><button class="table-action" data-open-lead="${escapeHtml(lead.id)}">Open →</button></td>
     </tr>`).join("");

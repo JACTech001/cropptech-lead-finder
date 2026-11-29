@@ -228,6 +228,9 @@ async function handleApi(req, res, url) {
     if (typeof body.notes === "string") updates.notes = body.notes.slice(0, 5000);
     if (typeof body.verifiedWebsite === "string") updates.verifiedWebsite = body.verifiedWebsite.slice(0, 500);
     if (typeof body.activeBusiness === "boolean") updates.activeBusiness = body.activeBusiness;
+    if (typeof body.businessDescription === "string") updates.businessDescription = body.businessDescription.slice(0, 5000);
+    if (typeof body.serviceRationale === "string") updates.serviceRationale = body.serviceRationale.slice(0, 5000);
+    if (Array.isArray(body.recommendedServices)) updates.recommendedServices = body.recommendedServices.filter((item) => typeof item === "string").slice(0, 20);
     leads[index] = { ...leads[index], ...updates, updatedAt: new Date().toISOString() };
     saveLeads(leads);
     return sendJson(res, 200, { lead: leads[index] });

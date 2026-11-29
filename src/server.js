@@ -110,6 +110,7 @@ async function runScan(cities) {
     try {
       console.log(`\n[Lead Finder] Starting prospect search for ${city}, Nigeria.`);
       const discovered = await searchCity(city, "Nigeria", readConfig());
+      scanState.discovered += discovered.length;
       const byId = new Map(existing.map((lead) => [leadId(lead), lead]));
       let newRecords = 0;
       let refreshedRecords = 0;

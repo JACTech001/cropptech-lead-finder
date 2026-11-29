@@ -47,7 +47,11 @@ function showPage(name) {
   if (name === "pipeline") renderPipeline();
 }
 
-function populateDiscoveryInfo() {\n  if (!state.config) return;\n}\n\nfunction renderSummary() {
+function populateDiscoveryInfo() {
+  if (!state.config) return;
+}
+
+function renderSummary() {
   const s = state.summary;
   $("#metricTotal").textContent = s.total.toLocaleString();
   $("#metricEmails").textContent = s.withEmail.toLocaleString();

@@ -130,6 +130,8 @@ async function loadLeads() {
   if (industry) params.set("industry", industry);
   if (qualification) params.set("qualification", qualification);
   if ($("#emailOnly").checked) params.set("email", "1");
+  const outreach = $("#outreachFilter").value;
+  if (outreach) params.set("outreach", outreach);
   const data = await api("/api/leads?" + params.toString());
   state.filtered = data.leads;
   renderLeads();
@@ -150,6 +152,7 @@ function renderLeads() {
         <small>${lead.phone ? escapeHtml(lead.phone) : "No phone mapped"}</small></td>
       <td><span class="status-pill">${lead.verifiedWebsite ? "Website found" : "Not recorded"}</span><small>${lead.verifiedWebsite ? "Verified manually" : "Verify independently"}</small></td>
       <td><span class="status-pill ${qualificationClass(lead.qualification)}">${escapeHtml(lead.qualification || "New")}</span></td>
+      <td><select class="table-outreach" data-outreach-id="${escapeHtml(lead.id)}" aria-label="Outreach status for ${escapeHtml(lead.name)}">${["Not contacted","Contacted","Follow-up","Replied","Won","Not interested"].map(value=>'<option '+((lead.outreachStatus||"Not contacted")===value?"selected":"")+'>'+value+'</option>').join("")}</select></td>
       <td><button class="table-action" data-open-lead="${escapeHtml(lead.id)}">Open →</button></td>
     </tr>`).join("");
 }
@@ -350,6 +353,20 @@ function bindEvents() {
     if(event.target.closest("#saveResearch")) await updateCurrentLead({businessDescription:$("#businessDescriptionInput").value,notes:$("#researchNotesInput").value,qualification:$("#qualificationInput").value,outreachStatus:$("#outreachStatusInput").value,activeBusiness:$("#activeBusinessInput").checked});
     if(event.target.closest("#saveOpportunity")) await updateCurrentLead({recommendedServices:$('input[name="recommendedServices"]:checked').map(input=>input.value),serviceRationale:$("#serviceRationale").value});
   });
+  $("#leadsTable").addEventListener("change", async (event) => {
+    const select = event.target.closest("[data-outreach-id]");
+    if (!select) return;
+    select.disabled = true;
+    try {
+      const result = await api("/api/leads/" + encodeURIComponent(select.dataset.outreachId), {method:"PATCH", body:JSON.stringify({outreachStatus:select.value})});
+      const index = state.leads.findIndex(item=>item.id===result.lead.id);
+      if(index>=0) state.leads[index]=result.lead;
+      const filteredIndex = state.filtered.findIndex(item=>item.id===result.lead.id);
+      if(filteredIndex>=0) state.filtered[filteredIndex]=result.lead;
+      toast("Outreach status updated.");
+    } catch(error) { toast(error.message); await loadLeads(); }
+    finally { select.disabled = false; }
+  });
   $("#leadsTable").addEventListener("click", (event) => {
     const button = event.target.closest("[data-open-lead]");
     if (button) openDetail(button.dataset.openLead);
@@ -362,8 +379,26 @@ function bindEvents() {
     const item = event.target.closest("[data-open-lead]");
     if (item) openDetail(item.dataset.openLead);
   });
-  ["#searchInput", "#cityFilter", "#industryFilter", "#qualificationFilter", "#emailOnly"].forEach((selector) => {
+  ["#searchInput", "#cityFilter", "#industryFilter", "#qualificationFilter", "#outreachFilter", "#emailOnly"].forEach((selector) => {
     $(selector).addEventListener(selector === "#searchInput" ? "input" : "change", () => loadLeads().catch((error) => toast(error.message)));
+  });
+  $("#openExport").addEventListener("click", () => { $("#exportModal").hidden = false; });
+  $("#exportAllFields").addEventListener("click", () => { $("#exportFields input").forEach(input=>input.checked=true); });
+  $("#exportClearFields").addEventListener("click", () => { $("#exportFields input").forEach(input=>input.checked=false); });
+  $("#exportRun").addEventListener("click", async () => {
+    const fields=$("#exportFields input:checked").map(input=>input.value);
+    if(!fields.length) return toast("Choose at least one field.");
+    const scope=$("#exportScope").value;
+    const ids=scope==="filtered" ? state.filtered.map(lead=>lead.id) : null;
+    if(scope==="filtered" && !ids.length) return toast("There are no filtered prospects to export.");
+    const format=$("#exportFormat").value;
+    try {
+      const response=await fetch("/api/export",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({format,fields,ids})});
+      if(!response.ok){const data=await response.json();throw new Error(data.error||"Export failed.");}
+      const blob=await response.blob(); const url=URL.createObjectURL(blob); const link=document.createElement("a");
+      link.href=url; link.download=format==="json"?"cropptech-prospects.json":"cropptech-prospects.csv"; document.body.appendChild(link); link.click(); link.remove(); URL.revokeObjectURL(url);
+      $("#exportModal").hidden=true; toast("Your selected prospect data is ready.");
+    } catch(error){toast(error.message);}
   });
   $("#hideScanStatus").addEventListener("click", () => {
     $("#scanStatus").hidden = true;

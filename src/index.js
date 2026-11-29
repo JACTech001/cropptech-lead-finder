@@ -153,12 +153,17 @@ async function fetchJson(url, options = {}, retries = 2, retryDelayMs = 5000) {
       });
       if (!response.ok) {
         const error = new Error(`HTTP ${response.status} from ${new URL(url).hostname}`);
-        if (![429, 502, 503, 504].includes(response.status) || attempt > retries) throw error;
+        if (![429, 502, 503, 504].includes(response.status)) {
+          error.retryable = false;
+          throw error;
+        }
+        if (attempt > retries) throw error;
         lastError = error;
       } else {
         return await response.json();
       }
     } catch (error) {
+      if (error.retryable === false) throw error;
       lastError = error;
       if (attempt > retries) break;
     }

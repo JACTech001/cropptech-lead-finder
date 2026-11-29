@@ -206,27 +206,33 @@ async function handleApi(req, res, url) {
     return sendJson(res, 200, { leads, total: leads.length });
   }
 
-  if (req.method === "GET" && url.pathname === "/api/export.csv") {
-    const leads = readLeads();
-    const headers = ["Business Name","Industry","City","Address","Phone","Public Email","Website recorded","Website status","Qualification","Outreach status","Notes","Source URL"];
-    const rows = leads.map((lead) => [
-      lead.name,lead.industry,lead.city,lead.address,lead.phone,lead.publicEmail,
-      lead.website,lead.websiteStatus,lead.qualification,lead.outreachStatus,lead.notes,lead.osmUrl
-    ].map((value) => `"${String(value ?? "").replace(/"/g,'""')}"`).join(","));
-    res.writeHead(200, {
-      "Content-Type": "text/csv; charset=utf-8",
-      "Content-Disposition": 'attachment; filename="cropptech-leads.csv"',
-      "Cache-Control": "no-store"
-    });
-    return res.end([headers.map((value) => `"${value}"`).join(","), ...rows].join("\r\n"));
-  }
-
-  if (req.method === "GET" && url.pathname === "/api/export.json") {
-    res.writeHead(200, {
-      "Content-Type": "application/json; charset=utf-8",
-      "Content-Disposition": 'attachment; filename="cropptech-leads.json"'
-    });
-    return res.end(JSON.stringify(readLeads(), null, 2));
+  if (req.method === "POST" && url.pathname === "/api/export") {
+    const body = await readBody(req);
+    const format = body.format === "json" ? "json" : "csv";
+    const fields = Array.isArray(body.fields) ? body.fields : [];
+    const allowedFields = {
+      name: "Business Name", industry: "Industry", city: "City", address: "Address",
+      phone: "Phone", publicEmail: "Public Email", website: "Website recorded",
+      verifiedWebsite: "Verified website", websiteStatus: "Website status",
+      facebook: "Facebook", instagram: "Instagram", linkedin: "LinkedIn", tiktok: "TikTok",
+      qualification: "Qualification", outreachStatus: "Outreach status",
+      activeBusiness: "Verified active", businessDescription: "Business description",
+      serviceRationale: "Service rationale", recommendedServices: "Recommended services",
+      notes: "Research notes", osmUrl: "Source URL"
+    };
+    const selectedFields = [...new Set(fields)].filter((field) => Object.hasOwn(allowedFields, field));
+    if (!selectedFields.length) return sendJson(res, 400, { error: "Choose at least one field to export." });
+    const requestedIds = Array.isArray(body.ids) ? new Set(body.ids.map(String)) : null;
+    const leads = readLeads().filter((lead) => !requestedIds || requestedIds.has(lead.id));
+    if (format === "json") {
+      const rows = leads.map((lead) => Object.fromEntries(selectedFields.map((field) => [field, lead[field] ?? ""])));
+      res.writeHead(200, { "Content-Type": "application/json; charset=utf-8", "Content-Disposition": 'attachment; filename="cropptech-prospects.json"', "Cache-Control": "no-store" });
+      return res.end(JSON.stringify(rows, null, 2));
+    }
+    const quote = (value) => '"' + String(Array.isArray(value) ? value.join("; ") : value ?? "").replace(/"/g, '""') + '"';
+    const rows = leads.map((lead) => selectedFields.map((field) => quote(lead[field])).join(","));
+    res.writeHead(200, { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": 'attachment; filename="cropptech-prospects.csv"', "Cache-Control": "no-store" });
+    return res.end([selectedFields.map((field) => quote(allowedFields[field])).join(","), ...rows].join("\r\n"));
   }
 
   if (req.method === "POST" && url.pathname === "/api/scan") {

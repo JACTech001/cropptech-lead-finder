@@ -98,3 +98,13 @@ td{font-size:11px}
 .service-check-list small{font-size:10px;color:#888;line-height:1.5}
 
 .detail-confirm{display:flex;align-items:flex-start;gap:10px;padding:12px;border:1px solid var(--line);border-radius:7px;background:#fff;margin:8px 0 16px}.detail-confirm input{margin:2px 0 0;accent-color:var(--red)}.detail-confirm span{display:grid;gap:4px}.detail-confirm strong{font-size:11px;color:#333}.detail-confirm small{font-size:10px;line-height:1.5;color:#888}
+
+/* Export selection and inline outreach tracking */
+.export-fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;max-height:260px;overflow:auto;padding:2px}
+.export-field{display:flex;align-items:center;gap:7px;border:1px solid var(--line);border-radius:6px;padding:9px;font-size:10px;color:#444}
+.export-field input{accent-color:var(--red)}
+.export-options{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:17px}
+.export-options label{display:grid;gap:6px;font-size:10px;font-weight:700;color:#666}
+.export-options select,.table-outreach{border:1px solid #ddd;border-radius:6px;background:#fff;padding:7px;font-size:10px;color:#444;max-width:150px}
+.table-outreach:focus{outline:1px solid var(--red);border-color:var(--red)}
+@media(max-width:720px){.export-fields{grid-template-columns:repeat(2,minmax(0,1fr))}.export-options{grid-template-columns:1fr}}

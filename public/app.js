@@ -148,7 +148,8 @@ function renderPipeline() {
   const groups = [
     { title: "Not contacted", status: "Not contacted" },
     { title: "Contacted / follow-up", statuses: ["Contacted", "Follow-up"] },
-    { title: "Replied / won", statuses: ["Replied", "Won"] }
+    { title: "Replied / won", statuses: ["Replied", "Won"] },
+    { title: "Not interested", statuses: ["Not interested"] }
   ];
   const leads = state.leads;
   $("#pipelineGrid").innerHTML = groups.map((group) => {
@@ -259,6 +260,7 @@ async function startScan() {
   try {
     await api("/api/scan", { method: "POST", body: JSON.stringify({ cities }) });
     $("#scanModal").hidden = true;
+    delete $("#scanStatus").dataset.dismissed;
     $("#scanStatus").hidden = false;
     toast("Discovery run started.");
     await pollScan();

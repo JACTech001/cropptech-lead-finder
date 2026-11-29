@@ -93,6 +93,7 @@ function getSummary(leads) {
 async function runScan(cities) {
   scanState = {
     running: true,
+    discovered: 0,
     completed: 0,
     total: cities.length,
     currentCity: "",

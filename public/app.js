@@ -185,15 +185,15 @@ function createOutreachDraft(lead, channel) {
   const place = lead.city ? " in " + lead.city : "";
   if (channel === "email") return {
     subject: "A business growth introduction for " + name,
-    body: "Hello " + name + " team,\n\nI am reaching out from CroppTech, a commerce-driven technology and business company. We work with businesses to strengthen their digital presence, improve how they connect with customers and identify practical opportunities for growth.\n\nI came across " + name + ", a " + industry + " business" + place + ", and thought it may be useful to introduce our work. We would welcome the opportunity to understand your current priorities and explore whether CroppTech could support your next stage of growth.\n\nWould you be available for a brief introductory conversation?\n\nKind regards,\nCroppTech\nBusiness Development"
+    body: "Hello " + name + " team,\n\nI am reaching out from a commerce-driven technology and business team. We work with businesses to strengthen their digital presence, improve how they connect with customers and identify practical opportunities for growth.\n\nI came across " + name + ", a " + industry + " business" + place + ", and thought it may be useful to introduce our work. We would welcome the opportunity to understand your current priorities and explore whether our team could support your next stage of growth.\n\nWould you be available for a brief introductory conversation?\n\nKind regards,\nBusiness Development Team"
   };
   if (channel === "whatsapp") return {
     subject: "",
-    body: "Hello " + name + "! I am reaching out from CroppTech, a commerce-driven technology and business company. We help businesses strengthen their digital presence and explore practical growth opportunities. I came across your " + industry + " business" + place + " and wanted to introduce our services. Would you be open to a brief conversation?"
+    body: "Hello " + name + "! I am reaching out from a commerce-driven technology and business team. We help businesses strengthen their digital presence and explore practical growth opportunities. I came across your " + industry + " business" + place + " and wanted to introduce our services. Would you be open to a brief conversation?"
   };
   return {
     subject: "",
-    body: "Hello, I am calling from CroppTech. I came across " + name + " and wanted to briefly introduce our business technology and commerce services. Is this a convenient time to speak with the person responsible for business development or digital operations?"
+    body: "Hello, I am calling from the business development team. I came across " + name + " and wanted to briefly introduce our business technology and commerce services. Is this a convenient time to speak with the person responsible for business development or digital operations?"
   };
 }
 function renderOutreach() {

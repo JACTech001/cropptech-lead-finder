@@ -1,0 +1,109 @@
+const careerState = { opportunities: [], saved: [], applications: [], profile: {}, activeTab: "jobs" };
+const career$ = (selector) => document.querySelector(selector);
+const careerEscape = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+async function careerApi(url, options={}) {
+  const response = await fetch(url, { ...options, headers: { "Content-Type":"application/json", ...(options.headers||{}) } });
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error || "Career workspace request failed.");
+  return data;
+}
+async function careerPersist() {
+  await careerApi("/api/career/data", { method:"POST", body:JSON.stringify({ saved:careerState.saved, applications:careerState.applications, profile:careerState.profile }) });
+}
+function careerShowTab(tab) {
+  careerState.activeTab = tab;
+  document.querySelectorAll(".career-tab").forEach((button) => button.classList.toggle("active", button.dataset.careerTab === tab));
+  document.querySelectorAll(".career-panel").forEach((panel) => panel.classList.toggle("active", panel.id === "career-" + tab));
+  if (tab === "applications") careerRenderApplications();
+}
+function careerClassify(job) {
+  const text = (job.title + " " + job.description + " " + job.tags.join(" ")).toLowerCase();
+  if (/cyber|security|penetration|soc analyst|infosec/.test(text)) return "security";
+  if (/data|database|sql|analyst|business intelligence/.test(text)) return "data";
+  if (/support|help desk|helpdesk|it technician|technical support/.test(text)) return "support";
+  if (/devops|cloud|site reliability|sre|infrastructure/.test(text)) return "devops";
+  if (/design|ux|ui/.test(text)) return "design";
+  return "software";
+}
+function careerRenderJobs() {
+  const q = (career$("#careerSearch").value || "").trim().toLowerCase();
+  const type = career$("#careerType").value;
+  const remote = career$("#careerRemote").value;
+  const level = career$("#careerLevel").value;
+  const rows = careerState.opportunities.filter((job) => {
+    const text = [job.title,job.company,job.location,job.description,...job.tags].join(" ").toLowerCase();
+    return (!q || text.includes(q)) && (!type || careerClassify(job) === type) && (remote !== "remote" || job.remote) && (level !== "entry" || /junior|entry|graduate|intern|associate|trainee/i.test(job.title + " " + job.description));
+  });
+  career$("#careerJobList").innerHTML = rows.length ? rows.map((job) => {
+    const saved = careerState.saved.some((item) => item.id === job.id);
+    const snippet = job.description.replace(/\s+/g," ").slice(0,230);
+    return '<article class="career-job-card"><div><h3>'+careerEscape(job.title)+'</h3><div class="career-job-company">'+careerEscape(job.company)+' · '+careerEscape(job.location)+'</div><div class="career-job-meta"><span>'+careerEscape(job.source)+'</span><span>'+careerEscape(job.type || "Employment")+'</span><span>'+careerEscape(job.remote ? "Remote indicated" : "Location-based / unspecified")+'</span></div><p class="career-job-description">'+careerEscape(snippet)+(snippet.length>=230?"…":"")+'</p></div><div class="career-job-actions"><button class="career-save" data-save-job="'+careerEscape(job.id)+'">'+(saved?"Saved ✓":"Save role")+'</button><a href="'+careerEscape(job.url)+'" target="_blank" rel="noreferrer">View original ↗</a></div></article>';
+  }).join("") : '<div class="career-empty">No listings match these filters. Try a broader search or refresh the public feeds.</div>';
+}
+function careerRenderApplications() {
+  const stages = ["Saved","Reviewing","Applied / proposal sent","Interview / client response","Won","Rejected"];
+  career$("#careerStageSummary").innerHTML = stages.slice(0,5).map((stage) => '<div class="career-stage"><span>'+careerEscape(stage)+'</span><strong>'+careerState.applications.filter((item)=>item.status===stage).length+'</strong></div>').join("");
+  career$("#careerApplicationList").innerHTML = careerState.applications.length ? careerState.applications.slice().sort((a,b)=>(a.deadline||"9999").localeCompare(b.deadline||"9999")).map((item) => '<article class="career-application"><div><h3>'+careerEscape(item.title)+'</h3><p>'+careerEscape(item.company||item.platform||"Opportunity")+' · '+careerEscape(item.kind||"Job")+(item.deadline?" · Deadline: "+careerEscape(item.deadline):"")+'</p>'+(item.url?'<p><a href="'+careerEscape(item.url)+'" target="_blank" rel="noreferrer">Open source listing ↗</a></p>':"")+(item.notes?'<p>'+careerEscape(item.notes)+'</p>':"")+'</div><div class="career-application-controls"><select data-application-status="'+careerEscape(item.id)+'">'+stages.map((stage)=>'<option '+(item.status===stage?"selected":"")+'>'+stage+'</option>').join("")+'</select><button data-delete-application="'+careerEscape(item.id)+'" aria-label="Delete application">Delete</button></div></article>').join("") : '<div class="career-empty">No applications tracked yet. Save a job or add a freelance project to begin.</div>';
+}
+function careerSaveProfileForm() {
+  const form = career$("#careerProfileForm");
+  careerState.profile = Object.fromEntries(new FormData(form).entries());
+}
+async function careerLoad(refresh=false) {
+  career$("#careerFeedNote").textContent = "Checking public job-board feeds…";
+  try {
+    const [feed,data] = await Promise.all([careerApi("/api/career/opportunities"+(refresh?"?refresh=1":"")),careerApi("/api/career/data")]);
+    careerState.opportunities = feed.opportunities || [];
+    careerState.saved = data.saved || [];
+    careerState.applications = data.applications || [];
+    careerState.profile = data.profile || {};
+    const form = career$("#careerProfileForm");
+    for (const [key,value] of Object.entries(careerState.profile)) if (form.elements[key]) form.elements[key].value = value;
+    career$("#careerFeedNote").textContent = careerState.opportunities.length+" public listings loaded · Updated "+(feed.updatedAt?new Date(feed.updatedAt).toLocaleString():"just now")+(feed.errors?.length?" · Some sources unavailable: "+feed.errors.join(" / "):"");
+    careerRenderJobs();
+    careerRenderApplications();
+  } catch(error) {
+    career$("#careerFeedNote").textContent = "Could not load listings: "+error.message+". You can still use freelance channels and manually track opportunities.";
+    career$("#careerJobList").innerHTML = '<div class="career-empty">Public job feeds are temporarily unavailable. Try Refresh opportunities later.</div>';
+  }
+}
+function careerAddManual() {
+  const title = prompt("Opportunity or project title:");
+  if (!title?.trim()) return;
+  const company = prompt("Company, client or platform (optional):") || "";
+  const url = prompt("Original listing URL (optional):") || "";
+  const deadline = prompt("Application deadline YYYY-MM-DD (optional):") || "";
+  const item = { id:"manual-"+Date.now(), title:title.trim(), company, url, deadline, kind:"Freelance", status:"Saved", notes:"" };
+  careerState.applications.unshift(item);
+  careerPersist().then(careerRenderApplications).catch((e)=>alert(e.message));
+  careerShowTab("applications");
+}
+document.addEventListener("click", async (event) => {
+  const nav = event.target.closest('[data-page="career"]');
+  if (nav) { setTimeout(() => careerLoad(), 0); careerShowTab("jobs"); }
+  const tab = event.target.closest("[data-career-tab]");
+  if (tab) careerShowTab(tab.dataset.careerTab);
+  const save = event.target.closest("[data-save-job]");
+  if (save) {
+    const job = careerState.opportunities.find((item)=>item.id===save.dataset.saveJob);
+    if (!job) return;
+    if (careerState.saved.some((item)=>item.id===job.id)) return;
+    careerState.saved.push(job);
+    careerState.applications.unshift({id:job.id,title:job.title,company:job.company,url:job.url,kind:"Job",status:"Saved",notes:"",deadline:""});
+    try { await careerPersist(); careerRenderJobs(); careerRenderApplications(); } catch(error) { alert(error.message); }
+  }
+  if (event.target.closest("#careerRefresh")) await careerLoad(true);
+  if (event.target.closest("#addManualOpportunity") || event.target.closest("#addCareerApplication")) careerAddManual();
+  const del = event.target.closest("[data-delete-application]");
+  if (del) { careerState.applications=careerState.applications.filter((item)=>item.id!==del.dataset.deleteApplication); careerState.saved=careerState.saved.filter((item)=>item.id!==del.dataset.deleteApplication); await careerPersist(); careerRenderApplications(); careerRenderJobs(); }
+});
+document.addEventListener("change", async (event) => {
+  const status = event.target.closest("[data-application-status]");
+  if (status) { const item=careerState.applications.find((row)=>row.id===status.dataset.applicationStatus); if(item){item.status=status.value;await careerPersist();careerRenderApplications();} }
+});
+["careerSearch","careerType","careerRemote","careerLevel"].forEach((id)=>document.addEventListener(id==="careerSearch"?"input":"change",(event)=>{if(event.target.id===id)careerRenderJobs();}));
+document.addEventListener("submit", async (event) => {
+  if (event.target.id !== "careerProfileForm") return;
+  event.preventDefault(); careerSaveProfileForm();
+  try { await careerPersist(); alert("Professional profile saved on this computer."); } catch(error) { alert(error.message); }
+});

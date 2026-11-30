@@ -101,7 +101,7 @@ document.addEventListener("click", async (event) => {
     try { await careerPersist(); careerRenderJobs(); careerRenderApplications(); } catch(error) { alert(error.message); }
   }
   if (event.target.closest("#careerRefresh")) await careerLoad(true);
-  if (event.target.closest("#addManualOpportunity") || event.target.closest("#addCareerApplication")) careerAddManual();
+  if (event.target.closest("#addManualOpportunity") || event.target.closest("#addCareerApplication")) careerOpenManual();\n  if (event.target.closest("#cancelCareerManual")) career$("#careerManualForm").hidden = true;
   const del = event.target.closest("[data-delete-application]");
   if (del) { careerState.applications=careerState.applications.filter((item)=>item.id!==del.dataset.deleteApplication); careerState.saved=careerState.saved.filter((item)=>item.id!==del.dataset.deleteApplication); await careerPersist(); careerRenderApplications(); careerRenderJobs(); }
 });

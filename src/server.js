@@ -293,7 +293,7 @@ async function handleApi(req, res, url) {
           title: String(job.title || "Untitled role"),
           company: String(job.company_name || job.company || "Company not listed"),
           location: String(job.candidate_required_location || job.location || (job.remote ? "Remote" : "Location not stated")),
-          description: String(job.description || job.description_text || "").replace(/<[^>]*>/g, " ").replace(/\\s+/g, " ").slice(0, 1200),
+          description: String(job.description || job.description_text || "").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").slice(0, 1200),
           url: String(job.url || job.apply_url || ""),
           type: String(job.job_type || job.jobType || ""),
           tags: Array.isArray(job.tags) ? job.tags.map(String).slice(0, 12) : [],

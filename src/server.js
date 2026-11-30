@@ -1,4 +1,6 @@
 import http from "node:http";
+import dns from "node:dns/promises";
+import net from "node:net";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -70,6 +72,51 @@ async function readBody(req) {
     if (body.length > 100_000) throw new Error("Request body is too large.");
   }
   return body ? JSON.parse(body) : {};
+}
+
+
+function publicIp(ip) {
+  if (net.isIPv4(ip)) {
+    const p = ip.split(".").map(Number);
+    return !(p[0] === 10 || p[0] === 127 || p[0] === 0 || (p[0] === 169 && p[1] === 254) || (p[0] === 172 && p[1] >= 16 && p[1] <= 31) || (p[0] === 192 && p[1] === 168) || p[0] >= 224);
+  }
+  if (net.isIPv6(ip)) {
+    const v = ip.toLowerCase();
+    return !(v === "::1" || v === "::" || v.startsWith("fc") || v.startsWith("fd") || v.startsWith("fe80:"));
+  }
+  return false;
+}
+async function inspectPublicPage(value) {
+  const url = new URL(value);
+  if (!["http:", "https:"].includes(url.protocol) || url.username || url.password) throw new Error("Only public HTTP or HTTPS websites can be checked.");
+  if (url.hostname === "localhost" || url.hostname.endsWith(".local") || url.hostname.endsWith(".localhost")) throw new Error("Local websites cannot be checked.");
+  const ips = net.isIP(url.hostname) ? [{ address: url.hostname }] : await dns.lookup(url.hostname, { all: true });
+  if (!ips.length || ips.some((entry) => !publicIp(entry.address))) throw new Error("Website resolves to a private or restricted network address.");
+  const response = await fetch(url.href, { redirect: "manual", signal: AbortSignal.timeout(8000), headers: { "User-Agent": "CroppTechLeadFinder/1.0", "Accept": "text/html" } });
+  if (response.status >= 300 && response.status < 400) throw new Error("Website redirected; verify its destination manually.");
+  if (!response.ok) throw new Error("Website returned HTTP " + response.status + ".");
+  const type = response.headers.get("content-type") || "";
+  if (!type.includes("text/html") && !type.includes("application/xhtml+xml")) throw new Error("Page is not HTML.");
+  if (Number(response.headers.get("content-length") || 0) > 1500000) throw new Error("Page is too large to inspect.");
+  const html = await response.text();
+  if (html.length > 1500000) throw new Error("Page is too large to inspect.");
+  const text = html.replace(/<script[\s\S]*?<\/script>/gi, " ").replace(/<style[\s\S]*?<\/style>/gi, " ").replace(/<[^>]+>/g, " ").replace(/&nbsp;|&#160;/gi, " ").replace(/&amp;/gi, "&");
+  const emails = new Set();
+  const phones = new Set();
+  for (const match of html.matchAll(/mailto:([^"'?\s]+)/gi)) {
+    const value = decodeURIComponent(match[1]);
+    if (/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(value)) emails.add(value);
+  }
+  for (const match of html.matchAll(/tel:([^"']+)/gi)) {
+    const value = match[1].replace(/[^\d+]/g, "");
+    if (value.replace(/\D/g, "").length >= 7 && value.replace(/\D/g, "").length <= 15) phones.add(value);
+  }
+  for (const match of text.matchAll(/[+]?\d[\d() .-]{6,}\d/g)) {
+    const value = match[0].trim().replace(/[() .-]/g, "");
+    const digits = value.replace(/\D/g, "");
+    if (digits.length >= 8 && digits.length <= 15) phones.add(value);
+  }
+  return { emails: [...emails].slice(0, 20), phones: [...phones].slice(0, 30), source: url.href };
 }
 
 function getSummary(leads) {
@@ -235,6 +282,56 @@ async function handleApi(req, res, url) {
     return res.end([selectedFields.map((field) => quote(allowedFields[field])).join(","), ...rows].join("\r\n"));
   }
 
+
+  const extractMatch = url.pathname.match(/^\/api\/leads\/([^/]+)\/extract-contacts$/);
+  if (req.method === "POST" && extractMatch) {
+    const id = decodeURIComponent(extractMatch[1]);
+    const leads = readLeads();
+    const index = leads.findIndex((lead) => lead.id === id || leadId(lead) === id);
+    if (index < 0) return sendJson(res, 404, { error: "Prospect not found." });
+    const lead = leads[index];
+    const site = lead.verifiedWebsite || lead.website;
+    if (!site) return sendJson(res, 400, { error: "No website is recorded. Add a verified website first." });
+    const pages = [site, new URL("/contact", site).href, new URL("/contact-us", site).href, new URL("/about", site).href];
+    const phones = new Set();
+    const emails = new Set();
+    const sources = [];
+    const errors = [];
+    for (const page of [...new Set(pages)]) {
+      try {
+        const found = await inspectPublicPage(page);
+        found.phones.forEach((value) => phones.add(value));
+        found.emails.forEach((value) => emails.add(value));
+        if (found.phones.length || found.emails.length) sources.push(found.source);
+      } catch (error) { errors.push(error.message); }
+    }
+    const foundPhones = [...phones];
+    const foundEmails = [...emails];
+    leads[index] = {
+      ...lead,
+      contactCandidates: [...new Set([...(lead.contactCandidates || []), ...foundPhones])].slice(0, 50),
+      emailCandidates: [...new Set([...(lead.emailCandidates || []), ...foundEmails])].slice(0, 50),
+      contactExtraction: { checkedAt: new Date().toISOString(), sources: [...new Set([...(lead.contactExtraction?.sources || []), ...sources])], errors: errors.slice(0, 8) },
+      updatedAt: new Date().toISOString()
+    };
+    saveLeads(leads);
+    return sendJson(res, 200, { lead: leads[index], foundPhones, foundEmails, sources, errors });
+  }
+
+  const activityMatch = url.pathname.match(/^\/api\/leads\/([^/]+)\/activity$/);
+  if (req.method === "POST" && activityMatch) {
+    const id = decodeURIComponent(activityMatch[1]);
+    const body = await readBody(req);
+    const leads = readLeads();
+    const index = leads.findIndex((lead) => lead.id === id || leadId(lead) === id);
+    if (index < 0) return sendJson(res, 404, { error: "Prospect not found." });
+    if (!["email", "whatsapp", "call"].includes(body.channel) || !["opened", "marked_sent", "call_started", "call_completed"].includes(body.action)) return sendJson(res, 400, { error: "Invalid outreach activity." });
+    const event = { channel: body.channel, action: body.action, at: new Date().toISOString(), note: typeof body.note === "string" ? body.note.slice(0, 400) : "" };
+    leads[index] = { ...leads[index], outreachHistory: [...(leads[index].outreachHistory || []), event].slice(-200), updatedAt: event.at };
+    saveLeads(leads);
+    return sendJson(res, 201, { lead: leads[index], activity: event });
+  }
+
   if (req.method === "POST" && url.pathname === "/api/scan") {
     if (scanState.running) return sendJson(res, 409, { error: "A discovery run is already in progress." });
     const body = await readBody(req);
@@ -264,6 +361,8 @@ async function handleApi(req, res, url) {
     if (typeof body.outreachStatus === "string" && allowedOutreach.includes(body.outreachStatus)) updates.outreachStatus = body.outreachStatus;
     if (typeof body.notes === "string") updates.notes = body.notes.slice(0, 5000);
     if (typeof body.verifiedWebsite === "string") updates.verifiedWebsite = body.verifiedWebsite.slice(0, 500);
+    if (typeof body.phone === "string") updates.phone = body.phone.slice(0, 80);
+    if (typeof body.publicEmail === "string") updates.publicEmail = body.publicEmail.slice(0, 200);
     if (typeof body.activeBusiness === "boolean") updates.activeBusiness = body.activeBusiness;
     if (typeof body.businessDescription === "string") updates.businessDescription = body.businessDescription.slice(0, 5000);
     if (typeof body.serviceRationale === "string") updates.serviceRationale = body.serviceRationale.slice(0, 5000);

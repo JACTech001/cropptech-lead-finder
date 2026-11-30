@@ -15,6 +15,7 @@ function careerShowTab(tab) {
   document.querySelectorAll(".career-tab").forEach((button) => button.classList.toggle("active", button.dataset.careerTab === tab));
   document.querySelectorAll(".career-panel").forEach((panel) => panel.classList.toggle("active", panel.id === "career-" + tab));
   if (tab === "applications") careerRenderApplications();
+  if (tab === "jobs") careerRenderJobs();
 }
 function careerClassify(job) {
   const text = (job.title + " " + job.description + " " + job.tags.join(" ")).toLowerCase();
@@ -122,6 +123,6 @@ document.addEventListener("submit", async (event) => {
   if (event.target.id !== "careerProfileForm") return;
   event.preventDefault();
   careerSaveProfileForm();
-  try { await careerPersist(); alert("Professional profile saved on this computer."); }
+  try { await careerPersist(); careerRenderJobs(); alert("Professional profile saved on this computer."); }
   catch(error) { alert(error.message); }
 });

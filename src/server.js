@@ -276,7 +276,7 @@ async function handleApi(req, res, url) {
       res.writeHead(200, { "Content-Type": "application/json; charset=utf-8", "Content-Disposition": 'attachment; filename="cropptech-prospects.json"', "Cache-Control": "no-store" });
       return res.end(JSON.stringify(rows, null, 2));
     }
-    const quote = (value) => '"' + String(Array.isArray(value) ? value.join("; ") : value ?? "").replace(/"/g, '""') + '"';
+    const quote = (value) => '"' + String(value && typeof value === "object" ? JSON.stringify(value) : Array.isArray(value) ? value.join("; ") : value ?? "").replace(/"/g, '""') + '"';
     const rows = leads.map((lead) => selectedFields.map((field) => quote(lead[field])).join(","));
     res.writeHead(200, { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": 'attachment; filename="cropptech-prospects.csv"', "Cache-Control": "no-store" });
     return res.end([selectedFields.map((field) => quote(allowedFields[field])).join(","), ...rows].join("\r\n"));
@@ -292,7 +292,7 @@ async function handleApi(req, res, url) {
     const lead = leads[index];
     let site = lead.verifiedWebsite || lead.website;
     if (!site) return sendJson(res, 400, { error: "No website is recorded. Add a verified website first." });
-    if (!/^https?:\\/\\//i.test(site)) site = "https://" + site;
+    if (!/^https?:\/\//i.test(site)) site = "https://" + site;
     let base;
     try { base = new URL(site); } catch { return sendJson(res, 400, { error: "The recorded website URL is invalid." }); }
     const pages = [base.href, new URL("/contact", base).href, new URL("/contact-us", base).href, new URL("/about", base).href];

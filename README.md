@@ -123,3 +123,9 @@ OpenStreetMap data is available under the Open Database License (ODbL). Give att
 ## Security
 
 The local dashboard does not require credentials or API secrets. It is not an internet-hosted multi-user CRM. Do not expose its local server publicly without adding proper authentication and security controls.
+
+### Email, WhatsApp and calling
+
+The Email & Contact Outreach workspace builds editable, business-specific draft messages from the saved prospect details using local templates and rules. It does not call a paid AI service or send messages automatically. Gmail opens a pre-filled compose window; WhatsApp opens a pre-filled chat; calls use the device's `tel:` handler. You review and send messages or place calls yourself, then manually record the activity in the dashboard. Bulk outreach means selecting prospects and reviewing each draft one by one.
+
+The contact lookup checks a recorded public website and common `/contact`, `/contact-us`, and `/about` pages for visible `mailto:`, `tel:`, email and phone patterns. Results are unverified candidates, not proof that a number is active or belongs to WhatsApp. Each result includes source pages where matches were found. Some websites block automated requests, require JavaScript, or publish contact details in images, so extraction will not find every contact. The lookup is limited to public HTTP/HTTPS sites and rejects private/local network destinations.

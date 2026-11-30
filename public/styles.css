@@ -501,3 +501,105 @@ td small{color:#9fb5a7}
   }
   .panel,.pipeline-column,.outreach-picker,.outreach-composer,.extraction-panel{background:#10251b}
 }
+
+
+/* Reference-led Energy Analytics composition, adapted for a desktop prospecting workspace */
+:root{
+  --ink:#eff7f1;--muted:#a9bdb2;--line:rgba(224,242,231,.14);
+  --soft:rgba(221,241,228,.08);--radius:20px;
+}
+.overview-intro{display:flex;align-items:flex-end;justify-content:space-between;gap:24px;margin:0 0 25px}
+.overview-intro h1{font-size:clamp(30px,3vw,42px);line-height:1.05;letter-spacing:-1.7px;font-weight:650;color:#f5faf6;margin:9px 0 8px}
+.overview-intro .eyebrow{margin:0;color:#b3d0bf}
+.overview-hero{
+  display:grid;grid-template-columns:minmax(0,1.65fr) minmax(250px,.85fr);gap:13px;
+  padding:13px;border:1px solid rgba(229,246,235,.2);border-radius:25px;
+  background:linear-gradient(125deg,rgba(30,67,49,.72),rgba(12,35,25,.56));
+  box-shadow:0 22px 60px rgba(0,0,0,.22),inset 0 1px rgba(255,255,255,.16);
+  backdrop-filter:blur(26px) saturate(135%);-webkit-backdrop-filter:blur(26px) saturate(135%);
+}
+.hero-main{min-height:300px;padding:26px 29px 20px;display:flex;flex-direction:column;justify-content:center;position:relative;overflow:hidden;border-radius:17px;background:linear-gradient(120deg,rgba(221,241,226,.11),rgba(221,241,226,.025));}
+.hero-main:after{content:"";position:absolute;width:300px;height:300px;border:1px solid rgba(226,245,232,.08);border-radius:50%;right:-100px;top:-130px;box-shadow:0 0 0 28px rgba(226,245,232,.025),0 0 0 58px rgba(226,245,232,.018);pointer-events:none}
+.hero-kicker{display:flex;align-items:center;gap:9px;color:#c2d9ca;font-size:9px;letter-spacing:1.65px;font-weight:800}
+.hero-live-dot{width:7px;height:7px;border-radius:50%;background:#b8e2c4;box-shadow:0 0 13px rgba(184,226,196,.8)}
+.hero-label{font-size:13px;color:#c2d4c8;margin:30px 0 0}
+.hero-number{font-size:clamp(76px,9vw,126px);font-weight:620;letter-spacing:-7px;line-height:.98;color:#f6fbf7;font-variant-numeric:tabular-nums;margin:3px 0 20px}
+.hero-target-line{display:flex;align-items:center;justify-content:space-between;max-width:520px;color:#c1d3c7;font-size:10px}
+.hero-target-line strong{font-size:12px;color:#f2f8f3;font-variant-numeric:tabular-nums}
+.hero-progress{height:5px;max-width:520px;margin-top:10px;background:rgba(239,249,242,.16);border-radius:20px;overflow:hidden}
+.hero-progress span{height:100%;display:block;width:0;background:linear-gradient(90deg,#9ac9a9,#d9edc8);border-radius:20px;transition:width .3s}
+.hero-footer{display:flex;align-items:center;justify-content:space-between;gap:12px;max-width:520px;margin-top:25px;color:#a9c0b1;font-size:9px}
+.hero-footer span:first-child{display:flex;align-items:center;gap:7px}
+.hero-footer svg{width:13px;height:13px}
+.hero-side{display:grid;grid-template-rows:1.08fr .92fr;gap:12px}
+.hero-stat{padding:22px 23px;border-radius:17px;border:1px solid rgba(225,244,232,.15);background:rgba(222,241,228,.075);display:flex;flex-direction:column;justify-content:center;min-height:135px}
+.hero-stat-featured{background:linear-gradient(145deg,rgba(192,222,199,.17),rgba(217,240,224,.055))}
+.hero-stat-top{display:flex;align-items:center;justify-content:space-between;color:#c3d7c9;font-size:11px}
+.hero-stat-top svg{width:17px;height:17px;color:#d4e8d9}
+.hero-stat strong{font-size:clamp(35px,4vw,54px);line-height:1.1;letter-spacing:-2px;font-weight:620;color:#f5faf6;margin:17px 0 5px;font-variant-numeric:tabular-nums}
+.hero-stat small{font-size:10px;color:#a9bfb1}
+.overview-data-row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:11px;margin:14px 0 18px}
+.data-metric{display:flex;align-items:center;gap:13px;padding:16px 17px;min-height:94px;border:1px solid rgba(226,244,233,.15);border-radius:16px;background:rgba(14,37,27,.56);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
+.data-metric-icon{width:37px;height:37px;flex:none;display:grid;place-items:center;border-radius:12px;background:rgba(215,238,222,.12);border:1px solid rgba(226,244,233,.13);color:#d7e9dc}
+.data-metric-icon svg{width:17px;height:17px}
+.data-metric div{min-width:0;display:grid;gap:3px}
+.data-metric small{font-size:10px;color:#b9cdbf}
+.data-metric strong{font-size:24px;line-height:1.1;letter-spacing:-.7px;color:#f5faf6;font-weight:630;font-variant-numeric:tabular-nums}
+.data-metric div>span{font-size:9px;color:#8fa99a;white-space:nowrap}
+.overview-lower-grid{display:grid;grid-template-columns:minmax(290px,.82fr) minmax(0,1.18fr);gap:14px}
+.overview-quick-panel,.overview-recent-panel{min-width:0;border:1px solid rgba(225,244,232,.15);border-radius:19px;padding:21px 22px;background:rgba(12,31,23,.76);box-shadow:0 17px 40px rgba(0,0,0,.13);backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px)}
+.overview-section-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:13px}
+.overview-section-heading .eyebrow{margin:0 0 6px;color:#9dbda9}
+.overview-section-heading h2{font-size:16px;letter-spacing:-.35px;margin:0;color:#f1f8f3;font-weight:650}
+.section-orbit{width:31px;height:31px;display:grid;place-items:center;border-radius:50%;border:1px solid rgba(225,244,232,.16);color:#c5ddcc}
+.section-orbit svg{width:14px;height:14px}
+.overview-action{width:100%;display:flex;align-items:center;gap:12px;text-align:left;padding:13px 1px;border:0;border-top:1px solid rgba(223,242,231,.11);background:transparent;color:#edf5ef}
+.overview-action>span:nth-child(2){display:grid;gap:4px;flex:1;min-width:0}
+.overview-action strong{font-size:11px;font-weight:650;color:#edf5ef}
+.overview-action small{font-size:9px;color:#9eb5a6}
+.overview-action-icon{width:32px;height:32px;flex:none;border-radius:11px;display:grid;place-items:center;background:rgba(221,241,228,.09);color:#cfe3d5}
+.overview-action-icon svg{width:15px;height:15px}
+.overview-action .action-arrow{width:14px;height:14px;color:#91aa9a;transition:transform .15s}
+.overview-action:hover .action-arrow{transform:translate(2px,-2px);color:#e4f2e8}
+.overview-action:hover strong{color:#fff}
+.overview-recent-panel .recent-list{margin-top:8px}
+.overview-recent-panel .recent-row{grid-template-columns:minmax(130px,1.4fr) minmax(80px,.8fr) minmax(75px,.7fr) auto;gap:10px;padding:15px 0;border-top-color:rgba(223,242,231,.11)}
+.overview-recent-panel .recent-row strong{color:#edf5ef;font-size:11px}
+.overview-recent-panel .recent-row span{color:#a6bcae;font-size:10px}
+.overview-recent-panel .recent-row button{color:#d2e8d8;font-size:10px}
+.overview-recent-panel .empty-state{color:#9eb5a6}
+.overview-intro .button{flex:none}
+#page-overview .attribution{margin-top:16px}
+@media(max-width:1100px){
+  .overview-hero{grid-template-columns:minmax(0,1.35fr) minmax(220px,.85fr)}
+  .overview-data-row{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .overview-lower-grid{grid-template-columns:1fr}
+}
+@media(max-width:720px){
+  .overview-intro{align-items:flex-start;flex-direction:column;margin-bottom:18px}
+  .overview-intro>.button{width:100%}
+  .overview-hero{grid-template-columns:1fr;padding:8px;border-radius:20px}
+  .hero-main{min-height:255px;padding:22px 19px 18px}
+  .hero-number{font-size:clamp(76px,22vw,108px);letter-spacing:-5px}
+  .hero-side{grid-template-columns:1fr 1fr;grid-template-rows:auto}
+  .hero-stat{min-height:130px;padding:15px 13px}
+  .hero-stat strong{font-size:34px}
+  .hero-stat-top{font-size:9px}
+  .hero-stat small{font-size:9px;line-height:1.4}
+  .overview-data-row{gap:8px}
+  .data-metric{padding:12px 10px;gap:9px;min-height:80px}
+  .data-metric-icon{width:30px;height:30px;border-radius:9px}
+  .data-metric-icon svg{width:14px;height:14px}
+  .data-metric small{font-size:9px}
+  .data-metric strong{font-size:21px}
+  .data-metric div>span{font-size:8px;white-space:normal}
+  .overview-lower-grid{gap:10px}
+  .overview-quick-panel,.overview-recent-panel{padding:16px}
+  .overview-recent-panel .recent-row{grid-template-columns:1fr auto;gap:6px}
+  .overview-recent-panel .recent-row span:nth-of-type(2){display:none}
+}
+@media(prefers-reduced-transparency:reduce),(prefers-contrast:more){
+  .overview-hero,.hero-stat,.data-metric,.overview-quick-panel,.overview-recent-panel{
+    backdrop-filter:none;-webkit-backdrop-filter:none;background:#142a20
+  }
+}

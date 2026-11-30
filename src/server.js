@@ -11,7 +11,8 @@ const PUBLIC_DIR = path.join(ROOT, "public");
 const DATA_DIR = path.join(ROOT, "data");
 const DATA_FILE = path.join(DATA_DIR, "leads.json");
 const CAREER_FILE = path.join(DATA_DIR, "career.json");
-let careerFeedCache = { at: 0, items: [], errors: [] };
+const CAREER_FEED_CACHE_FILE = path.join(DATA_DIR, "career-feed-cache.json");
+let careerFeedCache = (() => { try { return JSON.parse(fs.readFileSync(CAREER_FEED_CACHE_FILE, "utf8")); } catch { return { at: 0, items: [], errors: [] }; } })();
 const PORT = Number(process.env.PORT || 4173);
 const HOST = "127.0.0.1";
 
@@ -309,6 +310,9 @@ async function handleApi(req, res, url) {
       }
       const unique = new Map(items.map((item) => [item.url, item]));
       careerFeedCache = { at: Date.now(), items: [...unique.values()].slice(0, 250), errors };
+      fs.mkdirSync(DATA_DIR, { recursive: true });
+      fs.writeFileSync(CAREER_FEED_CACHE_FILE + ".tmp", JSON.stringify(careerFeedCache), "utf8");
+      fs.renameSync(CAREER_FEED_CACHE_FILE + ".tmp", CAREER_FEED_CACHE_FILE);
     }
     return sendJson(res, 200, { opportunities: careerFeedCache.items, errors: careerFeedCache.errors, updatedAt: careerFeedCache.at, cached: Date.now() - careerFeedCache.at > 1000 });
   }

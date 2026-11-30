@@ -504,9 +504,9 @@ function bindEvents() {
     renderOutreach();
   });
   $("#clearOutreachSelection").addEventListener("click", () => { state.selectedLeadIds.clear(); renderOutreach(); });
-  $(".channel-tab").forEach((button) => button.addEventListener("click", () => {
+  $$(".channel-tab").forEach((button) => button.addEventListener("click", () => {
     state.outreachChannel = button.dataset.channel;
-    $(".channel-tab").forEach((tab) => tab.classList.toggle("active", tab === button));
+    $$(".channel-tab").forEach((tab) => tab.classList.toggle("active", tab === button));
     renderOutreach();
   }));
   $("#previewPrevious").addEventListener("click", () => { const n = outreachSelected().length; if (n) { state.outreachIndex = (state.outreachIndex - 1 + n) % n; renderOutreach(); } });

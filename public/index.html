@@ -29,7 +29,7 @@
     <main class="main-area">
       <header class="topbar">
         <button class="mobile-menu" id="mobileMenu" aria-label="Open navigation"><i data-lucide="menu"></i></button>
-        <div class="breadcrumb"><span>Workspace</span><b>/</b><strong id="pageCrumb">Overview</strong></div>
+        <div class="breadcrumb"><span>Prospecting</span><b>/</b><strong id="pageCrumb">Overview</strong></div>
         <div class="top-actions">
           <span class="connection"><i></i> Local database</span>
           <button class="button button-dark button-small" id="topScan"><i data-lucide="plus"></i> Find prospects</button>
@@ -37,42 +37,58 @@
       </header>
 
       <section class="page-view active" id="page-overview">
-        <div class="page-heading">
-          <div><p class="eyebrow">BUSINESS DEVELOPMENT</p><h1>Overview</h1><p class="subheading">A clear view of your prospecting activity and business opportunities.</p></div>
+        <div class="overview-intro">
+          <div>
+            <p class="eyebrow">PROSPECTING OVERVIEW</p>
+            <h1>Your business pipeline</h1>
+            <p class="subheading">Discover, assess and connect with businesses worth pursuing.</p>
+          </div>
           <button class="button button-red" data-goto="discover"><i data-lucide="radar"></i> Discover businesses</button>
         </div>
-        <div class="target-strip">
-          <div class="target-copy"><span class="target-label">BUSINESS RECORDS SAVED</span><strong><span id="targetCount">0</span> <small>/ 200 target</small></strong></div>
-          <div class="target-track"><span id="targetProgress"></span></div><span class="target-percent" id="targetPercent">0%</span>
-        </div>
-        <div class="metric-grid">
-          <article class="metric-card"><div class="metric-top"><span>Businesses discovered</span><i class="metric-symbol" data-lucide="radar"></i></div><strong id="metricDiscovered">0</strong><small>Listings returned in latest run</small></article>
-          <article class="metric-card"><div class="metric-top"><span>Total prospects</span><i class="metric-symbol" data-lucide="building-2"></i></div><strong id="metricTotal">0</strong><small>Saved in your database</small></article>
-          <article class="metric-card"><div class="metric-top"><span>Public emails</span><i class="metric-symbol" data-lucide="mail"></i></div><strong id="metricEmails">0</strong><small>Available contact details</small></article>
-          <article class="metric-card"><div class="metric-top"><span>Phone numbers</span><i class="metric-symbol" data-lucide="phone"></i></div><strong id="metricPhones">0</strong><small>Publicly listed contacts</small></article>
-          <article class="metric-card"><div class="metric-top"><span>Qualified prospects</span><i class="metric-symbol" data-lucide="badge-check"></i></div><strong id="metricQualified">0</strong><small>Reviewed as a service fit</small></article>
-          <article class="metric-card"><div class="metric-top"><span>Verified active</span><i class="metric-symbol" data-lucide="shield-check"></i></div><strong id="metricVerified">0</strong><small>Manually confirmed active</small></article>
-        </div>
-        <div class="content-grid">
-          <section class="panel overview-shortcuts">
-            <div class="panel-heading"><div><p class="eyebrow">QUICK ACCESS</p><h2>What would you like to work on?</h2></div></div>
-            <button class="shortcut-row" data-goto="discover"><span class="shortcut-icon"><i data-lucide="radar"></i></span><span><strong>Discover prospects</strong><small>Search for businesses across selected Nigerian cities.</small></span><i data-lucide="chevron-right"></i></button>
-            <button class="shortcut-row" data-goto="leads"><span class="shortcut-icon"><i data-lucide="list-filter"></i></span><span><strong>Review all prospects</strong><small>Search, filter, qualify and update business records.</small></span><i data-lucide="chevron-right"></i></button>
-            <button class="shortcut-row" data-goto="pipeline"><span class="shortcut-icon"><i data-lucide="workflow"></i></span><span><strong>Manage outreach</strong><small>Track contacts, follow-ups and outcomes.</small></span><i data-lucide="chevron-right"></i></button>
-          </section>
-          <section class="panel activity-panel">
-            <div class="panel-heading"><div><p class="eyebrow">WORKFLOW</p><h2>How to use the finder</h2></div></div>
-            <div class="activity-list">
-              <div class="activity-item"><span class="activity-icon"><i data-lucide="search"></i></span><div><strong>Discover</strong><p>Find businesses by city and category.</p></div></div>
-              <div class="activity-item"><span class="activity-icon"><i data-lucide="clipboard-check"></i></span><div><strong>Verify and qualify</strong><p>Check details and decide which businesses are a good fit.</p></div></div>
-              <div class="activity-item"><span class="activity-icon"><i data-lucide="send"></i></span><div><strong>Reach out</strong><p>Record contact attempts and manage follow-ups.</p></div></div>
-            </div>
-          </section>
-        </div>
-        <section class="panel recent-panel">
-          <div class="panel-heading"><div><p class="eyebrow">LATEST RECORDS</p><h2>Recently added prospects</h2></div><button class="text-button" data-goto="leads">View all prospects <i data-lucide="arrow-right"></i></button></div>
-          <div id="recentLeads" class="recent-list"><div class="empty-state">Your discovered prospects will appear here.</div></div>
+
+        <section class="overview-hero" aria-label="Prospecting performance">
+          <div class="hero-main">
+            <div class="hero-kicker"><span class="hero-live-dot"></span> PROSPECTING PERFORMANCE</div>
+            <p class="hero-label">Business records saved</p>
+            <div class="hero-number" id="targetCount">0</div>
+            <div class="hero-target-line"><span>Progress towards 200 prospects</span><strong id="targetPercent">0%</strong></div>
+            <div class="hero-progress"><span id="targetProgress"></span></div>
+            <div class="hero-footer"><span><i data-lucide="database"></i> Local prospect database</span><span>Target: 200 records</span></div>
+          </div>
+          <div class="hero-side">
+            <article class="hero-stat hero-stat-featured">
+              <div class="hero-stat-top"><span>Latest discovery</span><i data-lucide="radar"></i></div>
+              <strong id="metricDiscovered">0</strong>
+              <small>Businesses returned in the latest run</small>
+            </article>
+            <article class="hero-stat">
+              <div class="hero-stat-top"><span>Total prospects</span><i data-lucide="building-2"></i></div>
+              <strong id="metricTotal">0</strong>
+              <small>Unique saved business records</small>
+            </article>
+          </div>
         </section>
+
+        <section class="overview-data-row" aria-label="Contact and qualification metrics">
+          <article class="data-metric"><span class="data-metric-icon"><i data-lucide="mail"></i></span><div><small>Public emails</small><strong id="metricEmails">0</strong><span>Available contact details</span></div></article>
+          <article class="data-metric"><span class="data-metric-icon"><i data-lucide="phone"></i></span><div><small>Phone numbers</small><strong id="metricPhones">0</strong><span>Publicly listed contacts</span></div></article>
+          <article class="data-metric"><span class="data-metric-icon"><i data-lucide="badge-check"></i></span><div><small>Qualified prospects</small><strong id="metricQualified">0</strong><span>Reviewed service fit</span></div></article>
+          <article class="data-metric"><span class="data-metric-icon"><i data-lucide="shield-check"></i></span><div><small>Verified active</small><strong id="metricVerified">0</strong><span>Manually confirmed</span></div></article>
+        </section>
+
+        <div class="overview-lower-grid">
+          <section class="overview-quick-panel">
+            <div class="overview-section-heading"><div><p class="eyebrow">NEXT ACTION</p><h2>Keep your pipeline moving</h2></div><span class="section-orbit"><i data-lucide="move-up-right"></i></span></div>
+            <button class="overview-action" data-goto="discover"><span class="overview-action-icon"><i data-lucide="radar"></i></span><span><strong>Find new businesses</strong><small>Search locations and discover prospects.</small></span><i class="action-arrow" data-lucide="arrow-up-right"></i></button>
+            <button class="overview-action" data-goto="leads"><span class="overview-action-icon"><i data-lucide="building-2"></i></span><span><strong>Review your database</strong><small>Check records, contact details and fit.</small></span><i class="action-arrow" data-lucide="arrow-up-right"></i></button>
+            <button class="overview-action" data-goto="outreach"><span class="overview-action-icon"><i data-lucide="send"></i></span><span><strong>Prepare outreach</strong><small>Open email, WhatsApp or calling apps.</small></span><i class="action-arrow" data-lucide="arrow-up-right"></i></button>
+            <button class="overview-action" data-goto="pipeline"><span class="overview-action-icon"><i data-lucide="workflow"></i></span><span><strong>Track follow-ups</strong><small>Keep contact attempts and outcomes up to date.</small></span><i class="action-arrow" data-lucide="arrow-up-right"></i></button>
+          </section>
+          <section class="overview-recent-panel">
+            <div class="overview-section-heading"><div><p class="eyebrow">RECENTLY ADDED</p><h2>Latest prospects</h2></div><button class="text-button" data-goto="leads">View all <i data-lucide="arrow-up-right"></i></button></div>
+            <div id="recentLeads" class="recent-list"><div class="empty-state">Your discovered prospects will appear here.</div></div>
+          </section>
+        </div>
         <p class="attribution">Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a></p>
       </section>
 

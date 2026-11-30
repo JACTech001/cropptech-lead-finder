@@ -184,7 +184,7 @@
         </div>
         <div class="career-panel" id="career-applications">
           <div class="career-toolbar"><div><h2>Applications & proposals</h2><p>Track saved roles, proposals, interviews, deadlines and outcomes.</p></div><button class="button button-dark" id="addCareerApplication">Add manually</button></div>
-          <div class="career-stage-summary" id="careerStageSummary"></div><div class="career-application-list" id="careerApplicationList"></div>
+          <form id="careerManualForm" class="career-manual-form" hidden><label>Opportunity title<input name="title" required placeholder="e.g. Junior Frontend Developer"></label><label>Company / client<input name="company" placeholder="Company or client name"></label><label>Source link<input name="url" type="url" placeholder="https://"></label><label>Deadline<input name="deadline" type="date"></label><label>Opportunity type<select name="kind"><option>Job</option><option>Freelance</option><option>Internship</option><option>Contract</option></select></label><label>Notes<textarea name="notes" rows="2" placeholder="Budget, requirements, follow-up details…"></textarea></label><div><button class="button button-red" type="submit">Save opportunity</button><button class="button button-outline" type="button" id="cancelCareerManual">Cancel</button></div></form><div class="career-stage-summary" id="careerStageSummary"></div><div class="career-application-list" id="careerApplicationList"></div>
         </div>
         <div class="career-panel" id="career-profile">
           <div class="career-toolbar"><div><h2>Professional profile</h2><p>Keep your skills and experience in one place for reviewing opportunities.</p></div></div>

@@ -149,7 +149,7 @@ function renderLeads() {
   $("#selectAllLeadRows").indeterminate = $("#selectVisibleLeads").indeterminate;
   const tbody = $("#leadsTable");
   if (!state.filtered.length) {
-    tbody.innerHTML = '<tr><td colspan="7" class="table-empty">No matching prospects. Try changing your filters or run another discovery.</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="8" class="table-empty">No matching prospects. Try changing your filters or run another discovery.</td></tr>';
     return;
   }
   tbody.innerHTML = state.filtered.map((lead) => `

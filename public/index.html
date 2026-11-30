@@ -20,6 +20,7 @@
         <button class="nav-link" data-page="discover"><i class="nav-icon" data-lucide="radar"></i><span>Discover prospects</span></button>
         <button class="nav-link" data-page="leads"><i class="nav-icon" data-lucide="building-2"></i><span>All prospects</span><span class="nav-count" id="navLeadCount">0</span></button>
         <button class="nav-link" data-page="pipeline"><i class="nav-icon" data-lucide="workflow"></i><span>Outreach pipeline</span></button>
+        <button class="nav-link" data-page="outreach"><i class="nav-icon" data-lucide="send"></i><span>Email & contact outreach</span></button>
       </nav>
       <div class="sidebar-bottom">
         <div class="source-note"><span class="source-dot"></span><span>Discovery data source<strong>OpenStreetMap</strong></span></div>
@@ -125,6 +126,24 @@
         <div class="page-heading"><div><p class="eyebrow">BUSINESS DEVELOPMENT</p><h1>Outreach pipeline</h1><p class="subheading">Keep track of who you have contacted and what needs your attention.</p></div><button class="button button-outline" data-goto="leads">Browse prospects <i data-lucide="arrow-right"></i></button></div>
         <div class="pipeline-grid" id="pipelineGrid"></div>
         <section class="panel pipeline-help"><p class="eyebrow">PIPELINE MANAGEMENT</p><h2>Keep every conversation up to date.</h2><p>Open a prospect to update its qualification, contact status and notes. Your changes are saved locally on this computer.</p></section>
+      </section>
+
+      <section class="page-view" id="page-outreach">
+        <div class="page-heading"><div><p class="eyebrow">BUSINESS DEVELOPMENT</p><h1>Email & contact outreach</h1><p class="subheading">Prepare messages, preview every selected business, then open the application yourself.</p></div><button class="button button-outline" id="refreshOutreach"><i data-lucide="refresh-cw"></i> Refresh prospects</button></div>
+        <div class="outreach-metrics" id="outreachMetrics"></div>
+        <div class="outreach-layout">
+          <section class="panel outreach-picker"><div class="panel-heading"><div><p class="eyebrow">YOUR PROSPECTS</p><h2>Select who to contact</h2></div><div class="picker-actions"><button class="text-button" id="selectOutreachVisible">Select visible</button><button class="text-button" id="clearOutreachSelection">Clear</button></div></div><input class="outreach-search" id="outreachSearch" type="search" placeholder="Find a business by name, city or industry"><div class="outreach-list" id="outreachList"></div></section>
+          <section class="panel outreach-composer"><div class="panel-heading"><div><p class="eyebrow">MESSAGE WORKSPACE</p><h2>Preview before opening</h2></div><span class="selection-count" id="outreachSelectionCount">0 selected</span></div>
+            <div class="channel-tabs"><button class="channel-tab active" data-channel="email"><i data-lucide="mail"></i> Email</button><button class="channel-tab" data-channel="whatsapp"><i data-lucide="message-circle"></i> WhatsApp</button><button class="channel-tab" data-channel="call"><i data-lucide="phone"></i> Call</button></div>
+            <div class="preview-navigation"><button class="button button-outline button-small" id="previewPrevious">Previous</button><span id="previewPosition">No prospect selected</span><button class="button button-outline button-small" id="previewNext">Next</button></div>
+            <div class="preview-recipient" id="previewRecipient"><strong>Select a prospect</strong><small>Choose businesses from the list.</small></div>
+            <div id="emailFields"><label class="composer-label">To<input id="draftTo" type="email" readonly></label><label class="composer-label">Subject<input id="draftSubject" type="text"></label></div>
+            <label class="composer-label">Message<textarea id="draftBody" rows="9" placeholder="Your personalised message will appear here."></textarea></label>
+            <div class="composer-actions"><button class="button button-outline" id="regenerateDraft">Regenerate</button><button class="button button-dark" id="openCommunication"><i data-lucide="external-link"></i> Open application</button><button class="button button-red" id="markCommunication"><i data-lucide="check"></i> Mark completed</button></div>
+            <p class="fine-print" id="channelNotice">Gmail opens with the recipient, subject and message filled in. You review and send it yourself.</p>
+          </section>
+        </div>
+        <section class="panel extraction-panel"><div class="panel-heading"><div><p class="eyebrow">PUBLIC CONTACT RESEARCH</p><h2>Find missing contact details</h2><p class="panel-description">Check recorded public websites and common Contact/About pages for published phone numbers and email addresses.</p></div><button class="button button-red" id="extractSelected"><i data-lucide="scan-search"></i> Extract for selected</button></div><div class="extraction-results" id="extractionResults">Select prospects with a recorded website to search for additional public contact details.</div></section>
       </section>
     </main>
   </div>

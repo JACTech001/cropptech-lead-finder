@@ -6,7 +6,9 @@ const state = {
   selectedLeadIds: new Set(),
   currentLead: null,
   scan: { discovered: 0 },
-  scanTimer: null
+  scanTimer: null,
+  outreachChannel: "email",
+  outreachIndex: 0
 };
 
 const $ = (selector) => document.querySelector(selector);
@@ -41,12 +43,13 @@ function toast(message) {
 function showPage(name) {
   $$(".page-view").forEach((page) => page.classList.toggle("active", page.id === `page-${name}`));
   $$(".nav-link").forEach((link) => link.classList.toggle("active", link.dataset.page === name));
-  const labels = { overview: "Overview", discover: "Discover prospects", leads: "All prospects", pipeline: "Outreach pipeline" };
+  const labels = { overview: "Overview", discover: "Discover prospects", leads: "All prospects", pipeline: "Outreach pipeline", outreach: "Email & contact outreach" };
   $("#pageCrumb").textContent = labels[name] || "Overview";
   $("#sidebar").classList.remove("open");
   if (name === "discover") populateDiscoveryInfo();
   if (name === "leads") loadLeads();
   if (name === "pipeline") renderPipeline();
+  if (name === "outreach") renderOutreach();
 }
 
 function populateDiscoveryInfo() {
@@ -164,6 +167,56 @@ function renderLeads() {
       <td><select class="table-outreach" data-outreach-id="${escapeHtml(lead.id)}" aria-label="Outreach status for ${escapeHtml(lead.name)}">${["Not contacted","Contacted","Follow-up","Replied","Won","Not interested"].map(value=>'<option '+((lead.outreachStatus||"Not contacted")===value?"selected":"")+'>'+value+'</option>').join("")}</select></td>
       <td><button class="table-action" data-open-lead="${escapeHtml(lead.id)}">Open →</button></td>
     </tr>`).join("");
+}
+
+
+function outreachSelected() { return state.leads.filter((lead) => state.selectedLeadIds.has(lead.id)); }
+function createOutreachDraft(lead, channel) {
+  const name = lead.name || "your team";
+  const industry = (lead.industry || "business").toLowerCase();
+  const place = lead.city ? " in " + lead.city : "";
+  if (channel === "email") return {
+    subject: "A business growth introduction for " + name,
+    body: "Hello " + name + " team,\n\nI am reaching out from CroppTech, a commerce-driven technology and business company. We work with businesses to strengthen their digital presence, improve how they connect with customers and identify practical opportunities for growth.\n\nI came across " + name + ", a " + industry + " business" + place + ", and thought it may be useful to introduce our work. We would welcome the opportunity to understand your current priorities and explore whether CroppTech could support your next stage of growth.\n\nWould you be available for a brief introductory conversation?\n\nKind regards,\nCroppTech\nBusiness Development"
+  };
+  if (channel === "whatsapp") return {
+    subject: "",
+    body: "Hello " + name + "! I am reaching out from CroppTech, a commerce-driven technology and business company. We help businesses strengthen their digital presence and explore practical growth opportunities. I came across your " + industry + " business" + place + " and wanted to introduce our services. Would you be open to a brief conversation?"
+  };
+  return {
+    subject: "",
+    body: "Hello, I am calling from CroppTech. I came across " + name + " and wanted to briefly introduce our business technology and commerce services. Is this a convenient time to speak with the person responsible for business development or digital operations?"
+  };
+}
+function renderOutreach() {
+  const query = ($("#outreachSearch").value || "").trim().toLowerCase();
+  const visible = state.leads.filter((lead) => [lead.name, lead.city, lead.industry].some((value) => String(value || "").toLowerCase().includes(query)));
+  const selected = outreachSelected();
+  $("#outreachMetrics").innerHTML = "<article><span>Selected prospects</span><strong>" + selected.length + "</strong></article><article><span>With public email</span><strong>" + state.leads.filter((lead) => lead.publicEmail).length + "</strong></article><article><span>With phone number</span><strong>" + state.leads.filter((lead) => lead.phone || (lead.contactCandidates || []).length).length + "</strong></article>";
+  $("#outreachList").innerHTML = visible.length ? visible.map((lead) => '<label class="outreach-prospect"><input type="checkbox" data-outreach-select="' + escapeHtml(lead.id) + '" ' + (state.selectedLeadIds.has(lead.id) ? "checked" : "") + '><span><strong>' + escapeHtml(lead.name) + '</strong><small>' + escapeHtml(lead.industry) + ' · ' + escapeHtml(lead.city) + '</small><small>' + (lead.publicEmail ? "Email available" : "No email") + ' · ' + ((lead.phone || (lead.contactCandidates || []).length) ? "Phone available" : "No phone") + '</small></span></label>').join("") : '<div class="empty-state">No matching prospects.</div>';
+  $("#outreachSelectionCount").textContent = selected.length + " selected";
+  if (!selected.length) {
+    state.outreachIndex = 0;
+    $("#previewPosition").textContent = "No prospect selected";
+    $("#previewRecipient").innerHTML = "<strong>Select a prospect</strong><small>Choose businesses from the list.</small>";
+    $("#draftTo").value = ""; $("#draftSubject").value = ""; $("#draftBody").value = "";
+    $("#openCommunication").disabled = true; $("#markCommunication").disabled = true;
+    return;
+  }
+  state.outreachIndex = Math.min(state.outreachIndex, selected.length - 1);
+  const lead = selected[state.outreachIndex];
+  const draft = createOutreachDraft(lead, state.outreachChannel);
+  const phone = lead.phone || (lead.contactCandidates || [])[0] || "";
+  $("#previewPosition").textContent = (state.outreachIndex + 1) + " of " + selected.length;
+  $("#previewRecipient").innerHTML = "<strong>" + escapeHtml(lead.name) + "</strong><small>" + escapeHtml(lead.city) + " · " + escapeHtml(lead.industry) + "</small>";
+  $("#emailFields").hidden = state.outreachChannel !== "email";
+  $("#draftTo").value = lead.publicEmail || "";
+  $("#draftSubject").value = draft.subject;
+  $("#draftBody").value = draft.body;
+  $("#openCommunication").disabled = state.outreachChannel === "email" ? !lead.publicEmail : !phone;
+  $("#markCommunication").disabled = state.outreachChannel === "email" ? !lead.publicEmail : !phone;
+  const notices = { email: "Gmail opens with the recipient, subject and message filled in. Review and press Send yourself.", whatsapp: "WhatsApp opens with the number and message prepared. You must press Send in WhatsApp.", call: "Your device opens its calling app. Record the outcome after the call." };
+  $("#channelNotice").textContent = notices[state.outreachChannel];
 }
 
 function renderPipeline() {
@@ -405,6 +458,76 @@ function bindEvents() {
   $("#selectVisibleLeads").addEventListener("change", (event) => toggleVisibleSelection(event.target.checked));
   $("#selectAllLeadRows").addEventListener("change", (event) => toggleVisibleSelection(event.target.checked));
   $("#clearLeadSelection").addEventListener("click", () => { state.selectedLeadIds.clear(); renderLeads(); });
+
+  $("#outreachList").addEventListener("change", (event) => {
+    const check = event.target.closest("[data-outreach-select]");
+    if (!check) return;
+    if (check.checked) state.selectedLeadIds.add(check.dataset.outreachSelect);
+    else state.selectedLeadIds.delete(check.dataset.outreachSelect);
+    renderOutreach();
+  });
+  $("#outreachSearch").addEventListener("input", renderOutreach);
+  $("#selectOutreachVisible").addEventListener("click", () => {
+    const q = ($("#outreachSearch").value || "").trim().toLowerCase();
+    state.leads.filter((lead) => [lead.name, lead.city, lead.industry].some((value) => String(value || "").toLowerCase().includes(q))).forEach((lead) => state.selectedLeadIds.add(lead.id));
+    renderOutreach();
+  });
+  $("#clearOutreachSelection").addEventListener("click", () => { state.selectedLeadIds.clear(); renderOutreach(); });
+  $(".channel-tab").forEach((button) => button.addEventListener("click", () => {
+    state.outreachChannel = button.dataset.channel;
+    $(".channel-tab").forEach((tab) => tab.classList.toggle("active", tab === button));
+    renderOutreach();
+  }));
+  $("#previewPrevious").addEventListener("click", () => { const n = outreachSelected().length; if (n) { state.outreachIndex = (state.outreachIndex - 1 + n) % n; renderOutreach(); } });
+  $("#previewNext").addEventListener("click", () => { const n = outreachSelected().length; if (n) { state.outreachIndex = (state.outreachIndex + 1) % n; renderOutreach(); } });
+  $("#regenerateDraft").addEventListener("click", renderOutreach);
+  $("#refreshOutreach").addEventListener("click", async () => { const data = await api("/api/leads"); state.leads = data.leads; renderOutreach(); toast("Prospects refreshed."); });
+  $("#openCommunication").addEventListener("click", async () => {
+    const lead = outreachSelected()[state.outreachIndex]; if (!lead) return;
+    const body = $("#draftBody").value;
+    const subject = $("#draftSubject").value;
+    const phone = lead.phone || (lead.contactCandidates || [])[0] || "";
+    let target = "";
+    if (state.outreachChannel === "email") target = "https://mail.google.com/mail/?view=cm&fs=1&to=" + encodeURIComponent(lead.publicEmail) + "&su=" + encodeURIComponent(subject) + "&body=" + encodeURIComponent(body);
+    if (state.outreachChannel === "whatsapp") target = "https://wa.me/" + phone.replace(/\D/g, "") + "?text=" + encodeURIComponent(body);
+    if (state.outreachChannel === "call") target = "tel:" + phone.replace(/[^\d+]/g, "");
+    if (!target || (state.outreachChannel === "whatsapp" && phone.replace(/\D/g, "").length < 8)) return toast("A usable contact detail is not available for this channel.");
+    if (state.outreachChannel === "call") window.location.href = target;
+    else window.open(target, "_blank", "noopener");
+    const action = state.outreachChannel === "call" ? "call_started" : "opened";
+    await api("/api/leads/" + encodeURIComponent(lead.id) + "/activity", { method: "POST", body: JSON.stringify({ channel: state.outreachChannel, action }) });
+    toast(state.outreachChannel === "call" ? "Calling application opened." : "Communication application opened.");
+  });
+  $("#markCommunication").addEventListener("click", async () => {
+    const lead = outreachSelected()[state.outreachIndex]; if (!lead) return;
+    const action = state.outreachChannel === "call" ? "call_completed" : "marked_sent";
+    await api("/api/leads/" + encodeURIComponent(lead.id) + "/activity", { method: "POST", body: JSON.stringify({ channel: state.outreachChannel, action, note: "Manually confirmed by user." }) });
+    await api("/api/leads/" + encodeURIComponent(lead.id), { method: "PATCH", body: JSON.stringify({ outreachStatus: "Contacted" }) });
+    const index = state.leads.findIndex((item) => item.id === lead.id);
+    if (index >= 0) state.leads[index] = { ...state.leads[index], outreachStatus: "Contacted" };
+    toast("Activity recorded. Move to the next prospect.");
+    const count = outreachSelected().length; if (count > 1) state.outreachIndex = (state.outreachIndex + 1) % count;
+    renderOutreach();
+  });
+  $("#extractSelected").addEventListener("click", async () => {
+    const selected = outreachSelected().filter((lead) => lead.verifiedWebsite || lead.website);
+    if (!selected.length) return toast("Select prospects with a recorded website first.");
+    const output = []; const button = $("#extractSelected"); button.disabled = true;
+    $("#extractionResults").textContent = "Checking selected public business websites…";
+    try {
+      for (const lead of selected) {
+        try {
+          const result = await api("/api/leads/" + encodeURIComponent(lead.id) + "/extract-contacts", { method: "POST", body: JSON.stringify({}) });
+          const i = state.leads.findIndex((item) => item.id === lead.id); if (i >= 0) state.leads[i] = result.lead;
+          output.push("<div class='extraction-result'><strong>" + escapeHtml(lead.name) + "</strong><span>" + result.foundPhones.length + " phone(s), " + result.foundEmails.length + " email(s) found</span>" + result.foundPhones.map((v) => "<small>Phone: " + escapeHtml(v) + "</small>").join("") + result.foundEmails.map((v) => "<small>Email: " + escapeHtml(v) + "</small>").join("") + result.sources.map((v) => "<small>Source: <a href='" + escapeHtml(v) + "' target='_blank' rel='noreferrer'>" + escapeHtml(v) + "</a></small>").join("") + (result.errors.length ? "<small>Some pages could not be checked: " + escapeHtml(result.errors.join(" · ")) + "</small>" : "") + "</div>");
+        } catch (error) { output.push("<div class='extraction-result'><strong>" + escapeHtml(lead.name) + "</strong><small>" + escapeHtml(error.message) + "</small></div>"); }
+      }
+      $("#extractionResults").innerHTML = output.join("");
+      renderOutreach();
+      toast("Contact lookup finished. Review each source before using a number.");
+    } finally { button.disabled = false; }
+  });
+
   $("#openExport").addEventListener("click", () => {
     $("#exportScope option[value=selected]").textContent = `Selected prospects (${state.selectedLeadIds.size})`;
     $("#exportScope").value = state.selectedLeadIds.size ? "selected" : "filtered";

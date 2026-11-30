@@ -120,8 +120,8 @@ async function inspectPublicPage(value) {
 }
 
 function getSummary(leads) {
-  const emailCount = leads.filter((lead) => lead.publicEmail).length;
-  const phoneCount = leads.filter((lead) => lead.phone).length;
+  const emailCount = leads.filter((lead) => lead.publicEmail || (lead.emailCandidates || []).length).length;
+  const phoneCount = leads.filter((lead) => lead.phone || (lead.contactCandidates || []).length).length;
   const qualified = leads.filter((lead) => lead.qualification === "Qualified").length;
   const verified = leads.filter((lead) => lead.activeBusiness === true).length;
   const contacted = leads.filter((lead) => !["Not contacted", undefined, null].includes(lead.outreachStatus)).length;
@@ -265,7 +265,7 @@ async function handleApi(req, res, url) {
       qualification: "Qualification", outreachStatus: "Outreach status",
       activeBusiness: "Verified active", businessDescription: "Business description",
       serviceRationale: "Service rationale", recommendedServices: "Recommended services",
-      notes: "Research notes", osmUrl: "Source URL"
+      notes: "Research notes", osmUrl: "Source URL", contactCandidates: "Extracted phone candidates", emailCandidates: "Extracted email candidates", contactExtraction: "Contact extraction details", outreachHistory: "Outreach activity history"
     };
     const selectedFields = [...new Set(fields)].filter((field) => Object.hasOwn(allowedFields, field));
     if (!selectedFields.length) return sendJson(res, 400, { error: "Choose at least one field to export." });
@@ -290,9 +290,12 @@ async function handleApi(req, res, url) {
     const index = leads.findIndex((lead) => lead.id === id || leadId(lead) === id);
     if (index < 0) return sendJson(res, 404, { error: "Prospect not found." });
     const lead = leads[index];
-    const site = lead.verifiedWebsite || lead.website;
+    let site = lead.verifiedWebsite || lead.website;
     if (!site) return sendJson(res, 400, { error: "No website is recorded. Add a verified website first." });
-    const pages = [site, new URL("/contact", site).href, new URL("/contact-us", site).href, new URL("/about", site).href];
+    if (!/^https?:\\/\\//i.test(site)) site = "https://" + site;
+    let base;
+    try { base = new URL(site); } catch { return sendJson(res, 400, { error: "The recorded website URL is invalid." }); }
+    const pages = [base.href, new URL("/contact", base).href, new URL("/contact-us", base).href, new URL("/about", base).href];
     const phones = new Set();
     const emails = new Set();
     const sources = [];

@@ -25,6 +25,13 @@ function careerClassify(job) {
   if (/design|ux|ui/.test(text)) return "design";
   return "software";
 }
+function careerMatchScore(job) {
+  const skills = String(careerState.profile.skills || "").split(",").map((item)=>item.trim().toLowerCase()).filter((item)=>item.length>1);
+  if (!skills.length) return null;
+  const haystack = [job.title,job.description,job.company,...job.tags].join(" ").toLowerCase();
+  const hits = skills.filter((skill)=>haystack.includes(skill));
+  return Math.round((hits.length / Math.min(skills.length, 8)) * 100);
+}
 function careerRenderJobs() {
   const q = (career$("#careerSearch").value || "").trim().toLowerCase();
   const type = career$("#careerType").value;
@@ -37,7 +44,8 @@ function careerRenderJobs() {
   career$("#careerJobList").innerHTML = rows.length ? rows.map((job) => {
     const saved = careerState.saved.some((item) => item.id === job.id);
     const snippet = job.description.replace(/\s+/g," ").slice(0,230);
-    return '<article class="career-job-card"><div><h3>'+careerEscape(job.title)+'</h3><div class="career-job-company">'+careerEscape(job.company)+' · '+careerEscape(job.location)+'</div><div class="career-job-meta"><span>'+careerEscape(job.source)+'</span><span>'+careerEscape(job.type || "Employment")+'</span><span>'+careerEscape(job.remote ? "Remote indicated" : "Location-based / unspecified")+'</span></div><p class="career-job-description">'+careerEscape(snippet)+(snippet.length>=230?"…":"")+'</p></div><div class="career-job-actions"><button class="career-save" data-save-job="'+careerEscape(job.id)+'">'+(saved?"Saved ✓":"Save role")+'</button><a href="'+careerEscape(job.url)+'" target="_blank" rel="noreferrer">View original ↗</a></div></article>';
+    const matchScore = careerMatchScore(job);
+    return '<article class="career-job-card"><div><h3>'+careerEscape(job.title)+'</h3><div class="career-job-company">'+careerEscape(job.company)+' · '+careerEscape(job.location)+'</div><div class="career-job-meta"><span>'+careerEscape(job.source)+'</span><span>'+careerEscape(job.type || "Employment")+'</span><span>'+careerEscape(job.remote ? "Remote indicated" : "Location-based / unspecified")+'</span>'+(matchScore===null?"":'<span class="career-match">Skills match · '+matchScore+'%</span>')+'</div><p class="career-job-description">'+careerEscape(snippet)+(snippet.length>=230?"…":"")+'</p></div><div class="career-job-actions"><button class="career-save" data-save-job="'+careerEscape(job.id)+'">'+(saved?"Saved ✓":"Save role")+'</button><a href="'+careerEscape(job.url)+'" target="_blank" rel="noreferrer">View original ↗</a></div></article>';
   }).join("") : '<div class="career-empty">No listings match these filters. Try a broader search or refresh the public feeds.</div>';
 }
 function careerRenderApplications() {

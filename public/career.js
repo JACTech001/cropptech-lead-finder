@@ -75,16 +75,10 @@ async function careerLoad(refresh=false) {
     career$("#careerJobList").innerHTML = '<div class="career-empty">Public job feeds are temporarily unavailable. Try Refresh opportunities later.</div>';
   }
 }
-function careerAddManual() {
-  const title = prompt("Opportunity or project title:");
-  if (!title?.trim()) return;
-  const company = prompt("Company, client or platform (optional):") || "";
-  const url = prompt("Original listing URL (optional):") || "";
-  const deadline = prompt("Application deadline YYYY-MM-DD (optional):") || "";
-  const item = { id:"manual-"+Date.now(), title:title.trim(), company, url, deadline, kind:"Freelance", status:"Saved", notes:"" };
-  careerState.applications.unshift(item);
-  careerPersist().then(careerRenderApplications).catch((e)=>alert(e.message));
+function careerOpenManual() {
   careerShowTab("applications");
+  career$("#careerManualForm").hidden = false;
+  career$("#careerManualForm").elements.title.focus();
 }
 document.addEventListener("click", async (event) => {
   const nav = event.target.closest('[data-page="career"]');
@@ -111,7 +105,22 @@ document.addEventListener("change", async (event) => {
 });
 ["careerSearch","careerType","careerRemote","careerLevel"].forEach((id)=>document.addEventListener(id==="careerSearch"?"input":"change",(event)=>{if(event.target.id===id)careerRenderJobs();}));
 document.addEventListener("submit", async (event) => {
+  if (event.target.id === "careerManualForm") {
+    event.preventDefault();
+    const form = event.target;
+    const values = Object.fromEntries(new FormData(form).entries());
+    try {
+      const parsed = values.url ? new URL(values.url) : null;
+      if (parsed && !["https:","http:"].includes(parsed.protocol)) throw new Error("Use a valid HTTP or HTTPS source link.");
+    } catch(error) { alert(error.message || "Enter a valid source link."); return; }
+    careerState.applications.unshift({ id:"manual-"+Date.now(), ...values, status:"Saved" });
+    try { await careerPersist(); form.reset(); form.hidden = true; careerRenderApplications(); }
+    catch(error) { alert(error.message); }
+    return;
+  }
   if (event.target.id !== "careerProfileForm") return;
-  event.preventDefault(); careerSaveProfileForm();
-  try { await careerPersist(); alert("Professional profile saved on this computer."); } catch(error) { alert(error.message); }
+  event.preventDefault();
+  careerSaveProfileForm();
+  try { await careerPersist(); alert("Professional profile saved on this computer."); }
+  catch(error) { alert(error.message); }
 });

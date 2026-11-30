@@ -10,6 +10,8 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const PUBLIC_DIR = path.join(ROOT, "public");
 const DATA_DIR = path.join(ROOT, "data");
 const DATA_FILE = path.join(DATA_DIR, "leads.json");
+const CAREER_FILE = path.join(DATA_DIR, "career.json");
+let careerFeedCache = { at: 0, items: [], errors: [] };
 const PORT = Number(process.env.PORT || 4173);
 const HOST = "127.0.0.1";
 
@@ -251,6 +253,65 @@ async function handleApi(req, res, url) {
     if (emailOnly) leads = leads.filter((lead) => Boolean(lead.publicEmail));
     leads.sort((a, b) => Number(Boolean(b.publicEmail)) - Number(Boolean(a.publicEmail)) || a.name.localeCompare(b.name));
     return sendJson(res, 200, { leads, total: leads.length });
+  }
+
+
+  if (req.method === "GET" && url.pathname === "/api/career/data") {
+    let data = { saved: [], applications: [], profile: {} };
+    try { data = { ...data, ...JSON.parse(fs.readFileSync(CAREER_FILE, "utf8")) }; } catch {}
+    return sendJson(res, 200, data);
+  }
+
+  if (req.method === "POST" && url.pathname === "/api/career/data") {
+    const body = await readBody(req);
+    const data = {
+      saved: Array.isArray(body.saved) ? body.saved.filter((item) => item && typeof item.id === "string").slice(0, 2000) : [],
+      applications: Array.isArray(body.applications) ? body.applications.filter((item) => item && typeof item.id === "string").slice(0, 2000) : [],
+      profile: body.profile && typeof body.profile === "object" && !Array.isArray(body.profile) ? body.profile : {}
+    };
+    fs.mkdirSync(DATA_DIR, { recursive: true });
+    const temp = CAREER_FILE + ".tmp";
+    fs.writeFileSync(temp, JSON.stringify(data, null, 2), "utf8");
+    fs.renameSync(temp, CAREER_FILE);
+    return sendJson(res, 200, { saved: data.saved.length, applications: data.applications.length });
+  }
+
+  if (req.method === "GET" && url.pathname === "/api/career/opportunities") {
+    if (Date.now() - careerFeedCache.at > 10 * 60 * 1000) {
+      const feeds = [
+        ["Remotive · Software", "https://remotive.com/api/remote-jobs?category=software-dev"],
+        ["Remotive · DevOps", "https://remotive.com/api/remote-jobs?category=devops"],
+        ["Arbeitnow", "https://www.arbeitnow.com/api/job-board-api"]
+      ];
+      const settled = await Promise.allSettled(feeds.map(async ([source, endpoint]) => {
+        const response = await fetch(endpoint, { signal: AbortSignal.timeout(12000), headers: { "Accept": "application/json", "User-Agent": "LeadFinderCareerWorkspace/1.0" } });
+        if (!response.ok) throw new Error(source + " returned HTTP " + response.status);
+        const json = await response.json();
+        const rows = Array.isArray(json.jobs) ? json.jobs : Array.isArray(json.data) ? json.data : [];
+        return rows.map((job) => ({
+          id: String(job.id || job.slug || job.url || job.title),
+          title: String(job.title || "Untitled role"),
+          company: String(job.company_name || job.company || "Company not listed"),
+          location: String(job.candidate_required_location || job.location || (job.remote ? "Remote" : "Location not stated")),
+          description: String(job.description || job.description_text || "").replace(/<[^>]*>/g, " ").replace(/\\s+/g, " ").slice(0, 1200),
+          url: String(job.url || job.apply_url || ""),
+          type: String(job.job_type || job.jobType || ""),
+          tags: Array.isArray(job.tags) ? job.tags.map(String).slice(0, 12) : [],
+          date: String(job.publication_date || job.created_at || ""),
+          remote: Boolean(job.remote || /remote|worldwide/i.test(String(job.candidate_required_location || job.location || ""))),
+          source
+        })).filter((job) => job.url.startsWith("https://") && job.title);
+      }));
+      const items = [];
+      const errors = [];
+      for (const result of settled) {
+        if (result.status === "fulfilled") items.push(...result.value);
+        else errors.push(result.reason?.message || "A job source could not be reached.");
+      }
+      const unique = new Map(items.map((item) => [item.url, item]));
+      careerFeedCache = { at: Date.now(), items: [...unique.values()].slice(0, 250), errors };
+    }
+    return sendJson(res, 200, { opportunities: careerFeedCache.items, errors: careerFeedCache.errors, updatedAt: careerFeedCache.at, cached: Date.now() - careerFeedCache.at > 1000 });
   }
 
   if (req.method === "POST" && url.pathname === "/api/export") {

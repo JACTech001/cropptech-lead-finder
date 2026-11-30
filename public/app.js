@@ -8,7 +8,8 @@ const state = {
   scan: { discovered: 0 },
   scanTimer: null,
   outreachChannel: "email",
-  outreachIndex: 0
+  outreachIndex: 0,
+  outreachLimit: 100
 };
 
 const $ = (selector) => document.querySelector(selector);
@@ -49,7 +50,7 @@ function showPage(name) {
   if (name === "discover") populateDiscoveryInfo();
   if (name === "leads") loadLeads();
   if (name === "pipeline") renderPipeline();
-  if (name === "outreach") renderOutreach();
+  if (name === "outreach") loadOutreach().catch((error) => toast("Could not load prospects: " + error.message));
 }
 
 function populateDiscoveryInfo() {
@@ -108,6 +109,15 @@ async function loadHome() {
   renderSummary();
   renderRecent();
   updateScanStatus(summary.scan);
+}
+
+async function loadOutreach() {
+  const [summary, leads] = await Promise.all([api("/api/summary"), api("/api/leads")]);
+  state.summary = summary.summary;
+  state.scan = summary.scan || { discovered: 0 };
+  state.leads = Array.isArray(leads.leads) ? leads.leads : [];
+  renderSummary();
+  renderOutreach();
 }
 
 function populateFilters() {
@@ -203,7 +213,10 @@ function renderOutreach() {
   const events = state.leads.flatMap((lead) => lead.outreachHistory || []);
   const completed = (channel, action) => events.filter((item) => item.channel === channel && item.action === action).length;
   $("#outreachMetrics").innerHTML = "<article><span>Selected prospects</span><strong>" + selected.length + "</strong></article><article><span>With public email</span><strong>" + state.leads.filter((lead) => lead.publicEmail || (lead.emailCandidates || []).length).length + "</strong></article><article><span>With phone number</span><strong>" + state.leads.filter((lead) => lead.phone || (lead.contactCandidates || []).length).length + "</strong></article><article><span>Emails marked sent</span><strong>" + completed("email", "marked_sent") + "</strong></article><article><span>WhatsApp messages marked sent</span><strong>" + completed("whatsapp", "marked_sent") + "</strong></article><article><span>Calls completed</span><strong>" + completed("call", "call_completed") + "</strong></article>";
-  $("#outreachList").innerHTML = visible.length ? visible.map((lead) => '<label class="outreach-prospect"><input type="checkbox" data-outreach-select="' + escapeHtml(lead.id) + '" ' + (state.selectedLeadIds.has(lead.id) ? "checked" : "") + '><span><strong>' + escapeHtml(lead.name) + '</strong><small>' + escapeHtml(lead.industry) + ' · ' + escapeHtml(lead.city) + '</small><small>' + (lead.publicEmail ? "Email available" : "No email") + ' · ' + ((lead.phone || (lead.contactCandidates || []).length) ? "Phone available" : "No phone") + '</small></span></label>').join("") : '<div class="empty-state">No matching prospects.</div>';
+  const pageLeads = visible.slice(0, state.outreachLimit);
+  const moreButton = visible.length > pageLeads.length ? '<button type="button" class="outreach-load-more" data-outreach-more>Show next ' + Math.min(100, visible.length - pageLeads.length) + ' (' + (visible.length - pageLeads.length).toLocaleString() + ' remaining)</button>' : "";
+  $("#outreachList").innerHTML = visible.length ? pageLeads.map((lead) => '<label class="outreach-prospect"><input type="checkbox" data-outreach-select="' + escapeHtml(lead.id) + '" ' + (state.selectedLeadIds.has(lead.id) ? "checked" : "") + '><span><strong>' + escapeHtml(lead.name) + '</strong><small>' + escapeHtml(lead.industry) + ' · ' + escapeHtml(lead.city) + '</small><small>' + (lead.publicEmail ? "Email available" : "No email") + ' · ' + ((lead.phone || (lead.contactCandidates || []).length) ? "Phone available" : "No phone") + '</small></span></label>').join("") + moreButton : '<div class="empty-state">No matching prospects.</div>';
+  if (visible.length) $("#outreachList").insertAdjacentHTML("afterbegin", '<div class="outreach-result-count">Showing ' + pageLeads.length.toLocaleString() + ' of ' + visible.length.toLocaleString() + ' matching prospects</div>');
   $("#outreachSelectionCount").textContent = selected.length + " selected";
   if (!selected.length) {
     state.outreachIndex = 0;
@@ -472,6 +485,11 @@ function bindEvents() {
   $("#selectAllLeadRows").addEventListener("change", (event) => toggleVisibleSelection(event.target.checked));
   $("#clearLeadSelection").addEventListener("click", () => { state.selectedLeadIds.clear(); renderLeads(); });
 
+  $("#outreachList").addEventListener("click", (event) => {
+    if (!event.target.closest("[data-outreach-more]")) return;
+    state.outreachLimit += 100;
+    renderOutreach();
+  });
   $("#outreachList").addEventListener("change", (event) => {
     const check = event.target.closest("[data-outreach-select]");
     if (!check) return;
@@ -479,10 +497,10 @@ function bindEvents() {
     else state.selectedLeadIds.delete(check.dataset.outreachSelect);
     renderOutreach();
   });
-  $("#outreachSearch").addEventListener("input", renderOutreach);
+  $("#outreachSearch").addEventListener("input", () => { state.outreachLimit = 100; renderOutreach(); });
   $("#selectOutreachVisible").addEventListener("click", () => {
     const q = ($("#outreachSearch").value || "").trim().toLowerCase();
-    state.leads.filter((lead) => [lead.name, lead.city, lead.industry].some((value) => String(value || "").toLowerCase().includes(q))).forEach((lead) => state.selectedLeadIds.add(lead.id));
+    state.leads.filter((lead) => [lead.name, lead.city, lead.industry].some((value) => String(value || "").toLowerCase().includes(q))).slice(0, state.outreachLimit).forEach((lead) => state.selectedLeadIds.add(lead.id));
     renderOutreach();
   });
   $("#clearOutreachSelection").addEventListener("click", () => { state.selectedLeadIds.clear(); renderOutreach(); });

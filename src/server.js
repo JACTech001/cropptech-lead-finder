@@ -299,7 +299,8 @@ async function handleApi(req, res, url) {
           tags: Array.isArray(job.tags) ? job.tags.map(String).slice(0, 12) : [],
           date: String(job.publication_date || job.created_at || ""),
           remote: Boolean(job.remote || /remote|worldwide/i.test(String(job.candidate_required_location || job.location || ""))),
-          source
+          source,
+          sourceUrl: source === "Arbeitnow" ? "https://www.arbeitnow.com/" : String(job.url || "")
         })).filter((job) => job.url.startsWith("https://") && job.title);
       }));
       const items = [];

@@ -419,3 +419,5 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 .career-manual-form input,.career-manual-form select,.career-manual-form textarea{width:100%;border:1px solid #dce3ec;border-radius:6px;padding:9px;font-size:10px;background:#fff;color:#34445a}
 .career-manual-form>div{grid-column:1/-1;display:flex;gap:8px}
 @media(max-width:720px){.career-manual-form{grid-template-columns:1fr}.career-manual-form label:nth-child(6){grid-column:1}}
+
+.career-source-link{font-size:9px;padding:5px 7px;background:#f1f4f8;border-radius:4px;color:#315fe8;text-decoration:none;font-weight:700}

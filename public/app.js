@@ -170,6 +170,14 @@ function renderLeads() {
 }
 
 
+
+function normaliseContactPhone(value) {
+  let digits = String(value || "").replace(/\D/g, "");
+  if (digits.startsWith("0") && digits.length === 11) digits = "234" + digits.slice(1);
+  if (digits.startsWith("2340") && digits.length === 14) digits = "234" + digits.slice(4);
+  return digits;
+}
+
 function outreachSelected() { return state.leads.filter((lead) => state.selectedLeadIds.has(lead.id)); }
 function createOutreachDraft(lead, channel) {
   const name = lead.name || "your team";
@@ -489,9 +497,9 @@ function bindEvents() {
     const phone = lead.phone || (lead.contactCandidates || [])[0] || "";
     let target = "";
     if (state.outreachChannel === "email") target = "https://mail.google.com/mail/?view=cm&fs=1&to=" + encodeURIComponent(lead.publicEmail) + "&su=" + encodeURIComponent(subject) + "&body=" + encodeURIComponent(body);
-    if (state.outreachChannel === "whatsapp") target = "https://wa.me/" + phone.replace(/\D/g, "") + "?text=" + encodeURIComponent(body);
-    if (state.outreachChannel === "call") target = "tel:" + phone.replace(/[^\d+]/g, "");
-    if (!target || (state.outreachChannel === "whatsapp" && phone.replace(/\D/g, "").length < 8)) return toast("A usable contact detail is not available for this channel.");
+    if (state.outreachChannel === "whatsapp") target = "https://wa.me/" + normaliseContactPhone(phone) + "?text=" + encodeURIComponent(body);
+    if (state.outreachChannel === "call") target = "tel:+" + normaliseContactPhone(phone);
+    if (!target || (state.outreachChannel === "whatsapp" && normaliseContactPhone(phone).length < 8)) return toast("A usable contact detail is not available for this channel.");
     if (state.outreachChannel === "call") window.location.href = target;
     else window.open(target, "_blank", "noopener");
     const action = state.outreachChannel === "call" ? "call_started" : "opened";
@@ -519,7 +527,7 @@ function bindEvents() {
         try {
           const result = await api("/api/leads/" + encodeURIComponent(lead.id) + "/extract-contacts", { method: "POST", body: JSON.stringify({}) });
           const i = state.leads.findIndex((item) => item.id === lead.id); if (i >= 0) state.leads[i] = result.lead;
-          output.push("<div class='extraction-result'><strong>" + escapeHtml(lead.name) + "</strong><span>" + result.foundPhones.length + " phone(s), " + result.foundEmails.length + " email(s) found</span>" + result.foundPhones.map((v) => "<small>Phone: " + escapeHtml(v) + "</small>").join("") + result.foundEmails.map((v) => "<small>Email: " + escapeHtml(v) + "</small>").join("") + result.sources.map((v) => "<small>Source: <a href='" + escapeHtml(v) + "' target='_blank' rel='noreferrer'>" + escapeHtml(v) + "</a></small>").join("") + (result.errors.length ? "<small>Some pages could not be checked: " + escapeHtml(result.errors.join(" · ")) + "</small>" : "") + "</div>");
+          output.push("<div class='extraction-result'><strong>" + escapeHtml(lead.name) + "</strong><span>" + result.foundPhones.length + " phone(s), " + result.foundEmails.length + " email(s) found</span>" + result.foundPhones.map((v) => "<small>Unverified phone candidate: " + escapeHtml(v) + "</small>").join("") + result.foundEmails.map((v) => "<small>Unverified email candidate: " + escapeHtml(v) + "</small>").join("") + result.sources.map((v) => "<small>Source: <a href='" + escapeHtml(v) + "' target='_blank' rel='noreferrer'>" + escapeHtml(v) + "</a></small>").join("") + (result.errors.length ? "<small>Some pages could not be checked: " + escapeHtml(result.errors.join(" · ")) + "</small>" : "") + "</div>");
         } catch (error) { output.push("<div class='extraction-result'><strong>" + escapeHtml(lead.name) + "</strong><small>" + escapeHtml(error.message) + "</small></div>"); }
       }
       $("#extractionResults").innerHTML = output.join("");

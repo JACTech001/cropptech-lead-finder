@@ -10,7 +10,9 @@ CroppTech Lead Finder is a free-first Nigerian business prospect discovery tool 
 - Prospect details with mapped public contact details and OpenStreetMap source.
 - Research qualification and outreach tracking.
 - Notes and a field for a website verified through independent research.
-- CSV and JSON exports.
+- Selective CSV, JSON and printable PDF exports.
+- Email, WhatsApp and call preparation with individual previews and manual activity tracking.
+- Public website contact lookup for published phone numbers and email addresses, with source URLs.
 - Persistent local prospect data in `data/leads.json`.
 
 The dashboard is designed for local use on the computer running the application. The server binds to `127.0.0.1`, not to a public network interface.

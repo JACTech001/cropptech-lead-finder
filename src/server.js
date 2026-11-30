@@ -277,10 +277,9 @@ async function handleApi(req, res, url) {
   }
 
   if (req.method === "GET" && url.pathname === "/api/career/opportunities") {
-    if (Date.now() - careerFeedCache.at > 10 * 60 * 1000 || url.searchParams.has("refresh")) {
+    if (Date.now() - careerFeedCache.at > 12 * 60 * 60 * 1000) {
       const feeds = [
-        ["Remotive · Software", "https://remotive.com/api/remote-jobs?category=software-dev"],
-        ["Remotive · DevOps", "https://remotive.com/api/remote-jobs?category=devops"],
+        ["Remotive", "https://remotive.com/api/remote-jobs?limit=250"],
         ["Arbeitnow", "https://www.arbeitnow.com/api/job-board-api"]
       ];
       const settled = await Promise.allSettled(feeds.map(async ([source, endpoint]) => {

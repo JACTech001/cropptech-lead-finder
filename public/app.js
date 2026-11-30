@@ -3,6 +3,7 @@ const state = {
   summary: { total: 0, withEmail: 0, withPhone: 0, qualified: 0, contacted: 0, target: 200 },
   leads: [],
   filtered: [],
+  selectedLeadIds: new Set(),
   currentLead: null,
   scan: { discovered: 0 },
   scanTimer: null
@@ -139,6 +140,13 @@ async function loadLeads() {
 
 function renderLeads() {
   $("#resultCount").textContent = `${state.filtered.length} prospect${state.filtered.length === 1 ? "" : "s"}`;
+  $("#selectionCount").textContent = `${state.selectedLeadIds.size} selected`;
+  const visibleIds = state.filtered.map((lead) => lead.id);
+  const selectedVisible = visibleIds.filter((id) => state.selectedLeadIds.has(id)).length;
+  $("#selectVisibleLeads").checked = visibleIds.length > 0 && selectedVisible === visibleIds.length;
+  $("#selectVisibleLeads").indeterminate = selectedVisible > 0 && selectedVisible < visibleIds.length;
+  $("#selectAllLeadRows").checked = $("#selectVisibleLeads").checked;
+  $("#selectAllLeadRows").indeterminate = $("#selectVisibleLeads").indeterminate;
   const tbody = $("#leadsTable");
   if (!state.filtered.length) {
     tbody.innerHTML = '<tr><td colspan="7" class="table-empty">No matching prospects. Try changing your filters or run another discovery.</td></tr>';
@@ -146,6 +154,7 @@ function renderLeads() {
   }
   tbody.innerHTML = state.filtered.map((lead) => `
     <tr>
+      <td class="select-column"><input type="checkbox" class="lead-row-check" data-select-lead="${escapeHtml(lead.id)}" aria-label="Select ${escapeHtml(lead.name)}" ${state.selectedLeadIds.has(lead.id) ? "checked" : ""}></td>
       <td><strong>${escapeHtml(lead.name)}</strong><small>${escapeHtml(lead.industry)}</small></td>
       <td>${escapeHtml(lead.city)}<small>${escapeHtml(lead.address || "Address not mapped")}</small></td>
       <td>${lead.publicEmail ? `<a class="email-link" href="mailto:${escapeHtml(lead.publicEmail)}">${escapeHtml(lead.publicEmail)}</a>` : '<span class="email-missing">No public email mapped</span>'}
@@ -354,6 +363,13 @@ function bindEvents() {
     if(event.target.closest("#saveOpportunity")) await updateCurrentLead({recommendedServices:$('input[name="recommendedServices"]:checked').map(input=>input.value),serviceRationale:$("#serviceRationale").value});
   });
   $("#leadsTable").addEventListener("change", async (event) => {
+    const rowCheck = event.target.closest("[data-select-lead]");
+    if (rowCheck) {
+      if (rowCheck.checked) state.selectedLeadIds.add(rowCheck.dataset.selectLead);
+      else state.selectedLeadIds.delete(rowCheck.dataset.selectLead);
+      renderLeads();
+      return;
+    }
     const select = event.target.closest("[data-outreach-id]");
     if (!select) return;
     select.disabled = true;
@@ -382,17 +398,42 @@ function bindEvents() {
   ["#searchInput", "#cityFilter", "#industryFilter", "#qualificationFilter", "#outreachFilter", "#emailOnly"].forEach((selector) => {
     $(selector).addEventListener(selector === "#searchInput" ? "input" : "change", () => loadLeads().catch((error) => toast(error.message)));
   });
-  $("#openExport").addEventListener("click", () => { $("#exportModal").hidden = false; });
+  const toggleVisibleSelection = (checked) => {
+    state.filtered.forEach((lead) => checked ? state.selectedLeadIds.add(lead.id) : state.selectedLeadIds.delete(lead.id));
+    renderLeads();
+  };
+  $("#selectVisibleLeads").addEventListener("change", (event) => toggleVisibleSelection(event.target.checked));
+  $("#selectAllLeadRows").addEventListener("change", (event) => toggleVisibleSelection(event.target.checked));
+  $("#clearLeadSelection").addEventListener("click", () => { state.selectedLeadIds.clear(); renderLeads(); });
+  $("#openExport").addEventListener("click", () => {
+    $("#exportScope option[value=selected]").textContent = `Selected prospects (${state.selectedLeadIds.size})`;
+    $("#exportScope").value = state.selectedLeadIds.size ? "selected" : "filtered";
+    $("#exportModal").hidden = false;
+  });
   $("#exportAllFields").addEventListener("click", () => { $("#exportFields input").forEach(input=>input.checked=true); });
   $("#exportClearFields").addEventListener("click", () => { $("#exportFields input").forEach(input=>input.checked=false); });
   $("#exportRun").addEventListener("click", async () => {
     const fields=$("#exportFields input:checked").map(input=>input.value);
     if(!fields.length) return toast("Choose at least one field.");
     const scope=$("#exportScope").value;
-    const ids=scope==="filtered" ? state.filtered.map(lead=>lead.id) : null;
+    const ids=scope==="selected" ? [...state.selectedLeadIds] : scope==="filtered" ? state.filtered.map(lead=>lead.id) : null;
+    if(scope==="selected" && !ids.length) return toast("Select at least one prospect first.");
     if(scope==="filtered" && !ids.length) return toast("There are no filtered prospects to export.");
     const format=$("#exportFormat").value;
     try {
+      if (format === "pdf") {
+        const source = scope === "all" ? state.leads : scope === "filtered" ? state.filtered : state.leads.filter((lead) => state.selectedLeadIds.has(lead.id));
+        const records = source.map((lead) => Object.fromEntries(fields.map((field) => [field, lead[field] ?? ""])));
+        const labels = Object.fromEntries([...$("#exportFields").querySelectorAll("input")].map((input) => [input.value, input.parentElement.textContent.trim()]));
+        const esc = (value) => escapeHtml(Array.isArray(value) ? value.join("; ") : value);
+        const printWindow = window.open("", "_blank");
+        if (!printWindow) return toast("Allow pop-ups to create your PDF report.");
+        printWindow.document.write(`<!doctype html><html><head><title>CroppTech Prospect Report</title><style>body{font:12px Arial,sans-serif;color:#111;padding:28px}h1{color:#a40000;margin:0 0 5px}p{color:#666;margin:0 0 20px}.meta{margin-bottom:18px;font-size:11px}table{width:100%;border-collapse:collapse;table-layout:fixed}th{background:#a40000;color:#fff;text-align:left}th,td{border:1px solid #ddd;padding:7px;vertical-align:top;overflow-wrap:anywhere;font-size:9px}tr{break-inside:avoid}@media print{body{padding:0}@page{size:landscape;margin:12mm}}</style></head><body><h1>CroppTech</h1><p>Prospect report</p><div class="meta">${records.length} prospect(s) · Generated ${new Date().toLocaleString()}</div><table><thead><tr>${fields.map((field) => `<th>${esc(labels[field] || field)}</th>`).join("")}</tr></thead><tbody>${records.map((record) => `<tr>${fields.map((field) => `<td>${esc(record[field])}</td>`).join("")}</tr>`).join("")}</tbody></table><script>window.onload=()=>window.print();<\/script></body></html>`);
+        printWindow.document.close();
+        $("#exportModal").hidden=true;
+        toast("PDF report opened. Choose Save as PDF in the print dialog.");
+        return;
+      }
       const response=await fetch("/api/export",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({format,fields,ids})});
       if(!response.ok){const data=await response.json();throw new Error(data.error||"Export failed.");}
       const blob=await response.blob(); const url=URL.createObjectURL(blob); const link=document.createElement("a");

@@ -277,7 +277,7 @@ async function handleApi(req, res, url) {
   }
 
   if (req.method === "GET" && url.pathname === "/api/career/opportunities") {
-    if (Date.now() - careerFeedCache.at > 10 * 60 * 1000) {
+    if (Date.now() - careerFeedCache.at > 10 * 60 * 1000 || url.searchParams.has("refresh")) {
       const feeds = [
         ["Remotive · Software", "https://remotive.com/api/remote-jobs?category=software-dev"],
         ["Remotive · DevOps", "https://remotive.com/api/remote-jobs?category=devops"],

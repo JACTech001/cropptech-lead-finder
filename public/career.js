@@ -66,7 +66,7 @@ function careerDownloadRecords(records,format,filename,title){
   win.document.close();return;
  }
  const keys=Object.keys(records[0]||{}),quote=value=>'"'+String(Array.isArray(value)?value.join("; "):value??"").replace(/"/g,'""')+'"';
- const content=format==="json"?JSON.stringify(records,null,2):[keys.map(quote).join(","),...records.map(row=>keys.map(key=>quote(row[key])).join(","))].join("\\r\
+ const content=format==="json"?JSON.stringify(records,null,2):[keys.map(quote).join(","),...records.map(row=>keys.map(key=>quote(row[key])).join(","))].join("\r\n");
 ");
  const blob=new Blob([content],{type:format==="json"?"application/json;charset=utf-8":"text/csv;charset=utf-8"});
  const url=URL.createObjectURL(blob),link=document.createElement("a");link.href=url;link.download=filename+"."+format;document.body.appendChild(link);link.click();link.remove();URL.revokeObjectURL(url);

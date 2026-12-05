@@ -421,3 +421,69 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 @media(max-width:720px){.career-manual-form{grid-template-columns:1fr}.career-manual-form label:nth-child(6){grid-column:1}}
 
 .career-source-link{font-size:9px;padding:5px 7px;background:#f1f4f8;border-radius:4px;color:#315fe8;text-decoration:none;font-weight:700}
+
+
+/* Minimal, neutral interface overrides */
+:root{
+  --ink:#171717;--muted:#737373;--line:#e8e8e8;--soft:#f7f7f7;--white:#fff;
+  --navy:#171717;--navy-2:#262626;--blue:#262626;--blue-dark:#111;
+  --blue-soft:#f1f1f1;--green:#525252;--amber:#737373;--red:#525252;
+  --radius:8px;color:#171717;background:#fff
+}
+html,body,.app-shell,.main-area{background:#fff;color:#171717}
+.sidebar{background:#171717;color:#e5e5e5}
+.brand-mark,.button-red,.metric-symbol,.discovery-large-icon,.data-metric-icon,
+.overview-action-icon,.section-orbit,.activity-icon{background:#f1f1f1;color:#262626}
+.nav-link.active{background:#303030;color:#fff;box-shadow:none}
+.nav-link:hover{background:#262626}
+.topbar{background:rgba(255,255,255,.97);border-bottom:1px solid #ededed}
+.button-red,.button-dark{background:#202020;color:#fff;border:0}
+.button-red:hover,.button-dark:hover{background:#000}
+.button-outline{background:#fff;color:#262626;border:1px solid #e5e5e5}
+.button-outline:hover{background:#f7f7f7;border-color:#d4d4d4;color:#111}
+.target-strip,.metric-card,.panel,.hero-stat,.overview-quick-panel,
+.overview-recent-panel,.data-metric,.discovery-bottom-note,
+.filter-bar,.table-wrap,.pipeline-column,.outreach-metrics article,
+.career-card,.career-job-card,.freelance-card,.career-manual-add,
+.career-stage-card,.career-profile-form,.career-manual-form,
+.modal,.detail-drawer,.source-note{
+  border:0!important;box-shadow:none!important;border-radius:8px
+}
+.target-strip,.metric-card,.panel,.hero-stat,.overview-quick-panel,
+.overview-recent-panel,.data-metric,.discovery-bottom-note,
+.filter-bar,.table-wrap,.pipeline-column,.outreach-metrics article,
+.career-card,.career-job-card,.freelance-card,.career-manual-add,
+.career-stage-card,.career-profile-form,.career-manual-form{
+  background:#f7f7f7
+}
+.hero-main{background:#171717;border-radius:8px}
+.hero-main:after{display:none}
+.hero-stat-featured{background:#f2f2f2;border:0}
+.hero-stat-top svg,.hero-stat strong,.target-copy strong,.metric-card>strong,
+.data-metric strong{color:#171717}
+.target-track span,.progress-track span,.hero-progress span{background:#555}
+.target-percent,.text-button,.table-action,.email-link,.selection-count,
+.overview-action:hover strong,.overview-action:hover .action-arrow{color:#333}
+.overview-action-icon{background:#ededed;color:#333}
+.overview-action{border-top:1px solid #e9e9e9}
+.discovery-facts{border-color:#e5e5e5}
+.pipeline-column-head{background:#f1f1f1;border-bottom:1px solid #e8e8e8}
+.pipeline-item{border-bottom:1px solid #eaeaea}
+.pipeline-item:hover,.outreach-prospect:hover{background:#f0f0f0;border-color:transparent}
+.search-box,.filter-bar select,.outreach-search,.career-search input,
+input,select,textarea{accent-color:#333}
+.search-box,.filter-bar select,.outreach-search{border-color:#e2e2e2}
+.status-pill,.status-pill.qualified,.status-pill.researching,.status-pill.not-fit{
+  background:#ededed;color:#444
+}
+.metric-symbol,.section-orbit,.activity-icon{border-radius:6px}
+.source-note{background:rgba(255,255,255,.045)}
+.hero-live-dot,.source-dot,.connection i,.live-label i{background:#a3a3a3}
+
+/* Keep secondary workspaces consistent with the neutral system */
+.opportunity-card,.detail-section,.detail-form,.detail-tab-panel,.scan-status{
+  border:0!important;box-shadow:none!important;border-radius:8px;background:#f7f7f7
+}
+.opportunity-card,.detail-section{padding:16px}
+.detail-section+.detail-section{margin-top:10px}
+.scan-status{background:#fff;border:1px solid #e8e8e8!important}

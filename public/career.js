@@ -1,4 +1,5 @@
-const careerState = { opportunities: [], saved: [], applications: [], profile: {}, activeTab: "jobs", selectedJobIds: new Set(), visibleJobs: [], selectedApplicationIds: new Set() };
+const careerState = { opportunities: [], saved: [], applications: [], profile: {}, activeTab: "jobs", selectedJobIds: new Set(), visibleJobs: [], selectedApplicationIds: new Set(), loaded: false };
+let careerLoadPromise = null;
 const career$ = (selector) => document.querySelector(selector);
 const careerEscape = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 async function careerApi(url, options={}) {
@@ -67,7 +68,6 @@ function careerDownloadRecords(records,format,filename,title){
  }
  const keys=Object.keys(records[0]||{}),quote=value=>'"'+String(Array.isArray(value)?value.join("; "):value??"").replace(/"/g,'""')+'"';
  const content=format==="json"?JSON.stringify(records,null,2):[keys.map(quote).join(","),...records.map(row=>keys.map(key=>quote(row[key])).join(","))].join("\r\n");
-");
  const blob=new Blob([content],{type:format==="json"?"application/json;charset=utf-8":"text/csv;charset=utf-8"});
  const url=URL.createObjectURL(blob),link=document.createElement("a");link.href=url;link.download=filename+"."+format;document.body.appendChild(link);link.click();link.remove();URL.revokeObjectURL(url);
 }
@@ -124,24 +124,43 @@ function careerSetLoading(loading) {
 }
 
 async function careerLoad(refresh=false) {
-  careerSetLoading(true);
-  career$("#careerFeedNote").textContent = refresh ? "Refreshing public job-board feeds…" : "Checking public job-board feeds…";
-  try {
-    const [feed,data] = await Promise.all([careerApi("/api/career/opportunities"+(refresh?"?refresh=1":"")),careerApi("/api/career/data")]);
-    careerState.opportunities = feed.opportunities || [];
-    careerState.saved = data.saved || [];
-    careerState.applications = data.applications || [];
-    careerState.profile = data.profile || {};
-    const form = career$("#careerProfileForm");
-    for (const [key,value] of Object.entries(careerState.profile)) if (form.elements[key]) form.elements[key].value = value;
-    career$("#careerFeedNote").textContent = careerState.opportunities.length+" public listings loaded · Updated "+(feed.updatedAt?new Date(feed.updatedAt).toLocaleString():"just now")+(feed.errors?.length?" · Some sources unavailable: "+feed.errors.join(" / "):"");
+  if (careerLoadPromise) return careerLoadPromise;
+  if (careerState.loaded && !refresh) {
     careerRenderJobs();
     careerRenderApplications();
-  } catch(error) {
-    career$("#careerFeedNote").textContent = "Could not load listings: "+error.message+". You can still use freelance channels and manually track opportunities.";
-    career$("#careerJobList").innerHTML = '<div class="career-empty">Public job feeds are temporarily unavailable. Try Refresh opportunities later.</div>';
+    careerRenderOverview();
+    return;
+  }
+  careerLoadPromise = (async () => {
+    careerSetLoading(true);
+    career$("#careerFeedNote").textContent = refresh ? "Refreshing public job-board feeds…" : "Checking public job-board feeds…";
+    try {
+      const [feed,data] = await Promise.all([
+        careerApi("/api/career/opportunities"+(refresh?"?refresh=1":"")),
+        careerApi("/api/career/data")
+      ]);
+      careerState.opportunities = feed.opportunities || [];
+      careerState.saved = data.saved || [];
+      careerState.applications = data.applications || [];
+      careerState.profile = data.profile || {};
+      careerState.loaded = true;
+      const form = career$("#careerProfileForm");
+      for (const [key,value] of Object.entries(careerState.profile)) if (form.elements[key]) form.elements[key].value = value;
+      career$("#careerFeedNote").textContent = careerState.opportunities.length+" public listings loaded · Updated "+(feed.updatedAt?new Date(feed.updatedAt).toLocaleString():"just now")+(feed.errors?.length?" · Some sources unavailable: "+feed.errors.join(" / "):"");
+      careerRenderJobs();
+      careerRenderApplications();
+      careerRenderOverview();
+    } catch(error) {
+      career$("#careerFeedNote").textContent = "Could not load listings: "+error.message+". You can still use freelance channels and manually track opportunities.";
+      career$("#careerJobList").innerHTML = '<div class="career-empty">Public job feeds are temporarily unavailable. Try Refresh opportunities later.</div>';
+    } finally {
+      careerSetLoading(false);
+    }
+  })();
+  try {
+    return await careerLoadPromise;
   } finally {
-    careerSetLoading(false);
+    careerLoadPromise = null;
   }
 }
 function careerOpenManual() {

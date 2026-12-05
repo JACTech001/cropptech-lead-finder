@@ -610,7 +610,7 @@ function bindEvents() {
   $("#exportAllFields").addEventListener("click", () => { $("#exportFields input").forEach(input=>input.checked=true); });
   $("#exportClearFields").addEventListener("click", () => { $("#exportFields input").forEach(input=>input.checked=false); });
   $("#exportRun").addEventListener("click", async () => {
-    const fields = $("#exportFields input:checked").map((input) => input.value);
+    const fields = $$("#exportFields input:checked").map((input) => input.value);
     if (!fields.length) return toast("Choose at least one field.");
     const scope = $("#exportScope").value;
     const ids = scope === "selected" ? [...state.selectedLeadIds] : scope === "filtered" ? state.filtered.map((lead) => lead.id) : null;

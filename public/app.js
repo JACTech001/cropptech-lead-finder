@@ -4,6 +4,8 @@ const state = {
   leads: [],
   filtered: [],
   selectedLeadIds: new Set(),
+  leadPage: 1,
+  leadPageSize: 50,
   currentLead: null,
   scan: { discovered: 0 },
   scanTimer: null,
@@ -152,39 +154,48 @@ async function loadLeads() {
   if ($("#emailOnly").checked) params.set("email", "1");
   const outreach = $("#outreachFilter").value;
   if (outreach) params.set("outreach", outreach);
-  try { const data = await api("/api/leads?" + params.toString()); state.filtered = data.leads; renderLeads(); }
+  try { const data = await api("/api/leads?" + params.toString()); state.filtered = data.leads; state.leadPage = 1; renderLeads(); }
   catch(error){ body.innerHTML = `<tr><td colspan="8" class="table-empty">Could not load prospects. Please try again.</td></tr>`; throw error; }
   finally { body.setAttribute("aria-busy","false"); }
 }
 
-function renderLeads() {
-  $("#resultCount").textContent = `${state.filtered.length} prospect${state.filtered.length === 1 ? "" : "s"}`;
+function updateLeadSelectionUI() {
   $("#selectionCount").textContent = `${state.selectedLeadIds.size} selected`;
-  const visibleIds = state.filtered.map((lead) => lead.id);
-  const selectedVisible = visibleIds.filter((id) => state.selectedLeadIds.has(id)).length;
-  $("#selectVisibleLeads").checked = visibleIds.length > 0 && selectedVisible === visibleIds.length;
-  $("#selectVisibleLeads").indeterminate = selectedVisible > 0 && selectedVisible < visibleIds.length;
-  $("#selectAllLeadRows").checked = $("#selectVisibleLeads").checked;
-  $("#selectAllLeadRows").indeterminate = $("#selectVisibleLeads").indeterminate;
-  const tbody = $("#leadsTable");
-  if (!state.filtered.length) {
-    tbody.innerHTML = '<tr><td colspan="8" class="table-empty">No matching prospects. Try changing your filters or run another discovery.</td></tr>';
-    return;
-  }
-  tbody.innerHTML = state.filtered.map((lead) => `
+  const offset=(state.leadPage-1)*state.leadPageSize;
+  const rows=state.filtered.slice(offset,offset+state.leadPageSize);
+  const selected=rows.filter(lead=>state.selectedLeadIds.has(lead.id)).length;
+  const all=state.filtered.length>0&&state.filtered.every(lead=>state.selectedLeadIds.has(lead.id));
+  $("#selectAllLeadRows").checked=rows.length>0&&selected===rows.length;
+  $("#selectAllLeadRows").indeterminate=selected>0&&selected<rows.length;
+  $("#selectVisibleLeads").checked=all;
+  $("#selectVisibleLeads").indeterminate=!all&&state.filtered.some(lead=>state.selectedLeadIds.has(lead.id));
+}
+function renderLeadPagination(count) {
+  const node=$("#leadPagination");
+  node.innerHTML=count>1?'<button type="button" class="button button-outline button-small" data-lead-page="prev" '+(state.leadPage===1?'disabled':'')+'>Previous</button><span>Page '+state.leadPage+' of '+count+'</span><button type="button" class="button button-outline button-small" data-lead-page="next" '+(state.leadPage===count?'disabled':'')+'>Next</button>':(state.filtered.length?'Showing all '+state.filtered.length+' prospects':'');
+}
+function renderLeads() {
+  $("#resultCount").textContent=`${state.filtered.length} prospect${state.filtered.length===1?"":"s"}`;
+  const pages=Math.max(1,Math.ceil(state.filtered.length/state.leadPageSize));
+  state.leadPage=Math.min(Math.max(1,state.leadPage),pages);
+  updateLeadSelectionUI();
+  const tbody=$("#leadsTable");
+  if(!state.filtered.length){tbody.innerHTML='<tr><td colspan="8" class="table-empty">No matching prospects. Try changing your filters or run another discovery.</td></tr>';renderLeadPagination(0);return;}
+  const offset=(state.leadPage-1)*state.leadPageSize;
+  const rows=state.filtered.slice(offset,offset+state.leadPageSize);
+  tbody.innerHTML=rows.map(lead=>`
     <tr>
-      <td class="select-column"><input type="checkbox" class="lead-row-check" data-select-lead="${escapeHtml(lead.id)}" aria-label="Select ${escapeHtml(lead.name)}" ${state.selectedLeadIds.has(lead.id) ? "checked" : ""}></td>
+      <td class="select-column"><input type="checkbox" class="lead-row-check" data-select-lead="${escapeHtml(lead.id)}" aria-label="Select ${escapeHtml(lead.name)}" ${state.selectedLeadIds.has(lead.id)?"checked":""}></td>
       <td><strong>${escapeHtml(lead.name)}</strong><small>${escapeHtml(lead.industry)}</small></td>
-      <td>${escapeHtml(lead.city)}<small>${escapeHtml(lead.address || "Address not mapped")}</small></td>
-      <td>${lead.publicEmail ? `<a class="email-link" href="mailto:${escapeHtml(lead.publicEmail)}">${escapeHtml(lead.publicEmail)}</a>` : '<span class="email-missing">No public email mapped</span>'}
-        <small>${lead.phone ? escapeHtml(lead.phone) : "No phone mapped"}</small></td>
-      <td><span class="status-pill">${lead.verifiedWebsite ? "Website found" : "Not recorded"}</span><small>${lead.verifiedWebsite ? "Verified manually" : "Verify independently"}</small></td>
-      <td><span class="status-pill ${qualificationClass(lead.qualification)}">${escapeHtml(lead.qualification || "New")}</span></td>
+      <td>${escapeHtml(lead.city)}<small>${escapeHtml(lead.address||"Address not mapped")}</small></td>
+      <td>${lead.publicEmail?`<a class="email-link" href="mailto:${escapeHtml(lead.publicEmail)}">${escapeHtml(lead.publicEmail)}</a>`:'<span class="email-missing">No public email mapped</span>'}<small>${lead.phone?escapeHtml(lead.phone):"No phone mapped"}</small></td>
+      <td><span class="status-pill">${lead.verifiedWebsite?"Website found":"Not recorded"}</span><small>${lead.verifiedWebsite?"Verified manually":"Verify independently"}</small></td>
+      <td><span class="status-pill ${qualificationClass(lead.qualification)}">${escapeHtml(lead.qualification||"New")}</span></td>
       <td><select class="table-outreach" data-outreach-id="${escapeHtml(lead.id)}" aria-label="Outreach status for ${escapeHtml(lead.name)}">${["Not contacted","Contacted","Follow-up","Replied","Won","Not interested"].map(value=>'<option '+((lead.outreachStatus||"Not contacted")===value?"selected":"")+'>'+value+'</option>').join("")}</select></td>
       <td><button class="table-action" data-open-lead="${escapeHtml(lead.id)}">Open →</button></td>
     </tr>`).join("");
+  renderLeadPagination(pages);
 }
-
 
 
 function normaliseContactPhone(value) {
@@ -454,7 +465,7 @@ function bindEvents() {
     if (rowCheck) {
       if (rowCheck.checked) state.selectedLeadIds.add(rowCheck.dataset.selectLead);
       else state.selectedLeadIds.delete(rowCheck.dataset.selectLead);
-      renderLeads();
+      updateLeadSelectionUI();
       return;
     }
     const select = event.target.closest("[data-outreach-id]");
@@ -490,7 +501,12 @@ function bindEvents() {
     renderLeads();
   };
   $("#selectVisibleLeads").addEventListener("change", (event) => toggleVisibleSelection(event.target.checked));
-  $("#selectAllLeadRows").addEventListener("change", (event) => toggleVisibleSelection(event.target.checked));
+  $("#selectAllLeadRows").addEventListener("change", (event) => {
+    const offset=(state.leadPage-1)*state.leadPageSize;
+    state.filtered.slice(offset,offset+state.leadPageSize).forEach(lead=>event.target.checked?state.selectedLeadIds.add(lead.id):state.selectedLeadIds.delete(lead.id));
+    renderLeads();
+  });
+  $("#leadPagination").addEventListener("click",event=>{const button=event.target.closest("[data-lead-page]");if(!button||button.disabled)return;state.leadPage+=button.dataset.leadPage==="next"?1:-1;renderLeads();});
   $("#clearLeadSelection").addEventListener("click", () => { state.selectedLeadIds.clear(); renderLeads(); });
 
   $("#outreachList").addEventListener("click", (event) => {

@@ -170,8 +170,9 @@
           <select id="outreachFilter"><option value="">All outreach statuses</option><option>Not contacted</option><option>Contacted</option><option>Follow-up</option><option>Replied</option><option>Won</option><option>Not interested</option></select>
           <label class="email-filter"><input type="checkbox" id="emailOnly"> Has public email</label>
         </div>
-        <div class="table-summary"><span id="resultCount">0 prospects</span><span id="selectionCount">0 selected</span></div><div class="selection-toolbar"><label><input type="checkbox" id="selectVisibleLeads"> Select all visible prospects</label><button class="text-button" id="clearLeadSelection" type="button">Clear selection</button></div>
+        <div class="table-summary"><span id="resultCount">0 prospects</span><span id="selectionCount">0 selected</span></div><div class="selection-toolbar"><label><input type="checkbox" id="selectVisibleLeads"> Select all filtered prospects</label><button class="text-button" id="clearLeadSelection" type="button">Clear selection</button></div>
         <div class="table-wrap"><table><thead><tr><th class="select-column"><input type="checkbox" id="selectAllLeadRows" aria-label="Select all visible prospects"></th><th>BUSINESS</th><th>LOCATION</th><th>PUBLIC CONTACT</th><th>WEBSITE STATUS</th><th>QUALIFICATION</th><th>OUTREACH STATUS</th><th></th></tr></thead><tbody id="leadsTable"><tr><td colspan="8" class="table-empty">No prospects yet. Start a discovery run to populate your database.</td></tr></tbody></table></div>
+        <div class="lead-pagination" id="leadPagination" aria-live="polite"></div>
         <p class="attribution">Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a></p>
       </section>
 

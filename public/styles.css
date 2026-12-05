@@ -522,3 +522,23 @@ input,select,textarea{accent-color:#315fe8}
 [aria-busy="true"]{pointer-events:none}
 @media(prefers-reduced-motion:reduce){.skeleton-line,.skeleton-chip,.skeleton-metric{animation:none;background:#edf1f6}}
 @media(max-width:720px){.career-row-skeleton{grid-template-columns:minmax(0,1fr) 75px;gap:9px}.career-row-skeleton .skeleton-row-meta{display:none}.career-row-skeleton .skeleton-row-status{width:68px}}
+
+.nav-link.active{box-shadow:none!important;border-left:0!important}
+.sidebar-scrim{display:none}
+@media(max-width:720px){
+ .sidebar{z-index:42;overflow-y:auto;overscroll-behavior:contain}
+ .sidebar-scrim{display:block;position:fixed;inset:0;z-index:41;background:rgba(12,22,36,.42);border:0;padding:0}
+ .sidebar-scrim[hidden]{display:none}
+ .mobile-menu{position:relative;z-index:43;min-width:36px;min-height:36px;border-radius:7px}
+ body.sidebar-open{overflow:hidden}
+}
+.career-selection-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;margin:10px 0;background:#f7f7f7;border-radius:8px;font-size:10px;color:#536178}
+.career-selection-toolbar label{display:flex;align-items:center;gap:7px;font-weight:700}
+.career-selection-toolbar>div{display:flex;align-items:center;gap:8px}
+.career-selection-toolbar select{border:1px solid #dce3ec;background:#fff;border-radius:6px;padding:7px 9px;font-size:10px;color:#34445a}
+.career-job-card{position:relative;padding-left:42px!important}
+.career-job-select{position:absolute;left:15px;top:18px;width:16px;height:16px;accent-color:#315fe8}
+.lead-row-skeleton td{padding:16px 12px}
+.lead-row-skeleton span{display:block;height:10px;border-radius:5px;background:linear-gradient(100deg,#edf1f6 20%,#f8fafc 38%,#edf1f6 56%);background-size:220% 100%;animation:career-skeleton-shimmer 1.25s ease-in-out infinite}
+.lead-row-skeleton span:nth-child(2){width:55%;margin-top:8px}
+@media(max-width:720px){.career-selection-toolbar{align-items:flex-start;flex-direction:column}.career-selection-toolbar>div{width:100%;flex-wrap:wrap}.career-selection-toolbar>div button{flex:1}}

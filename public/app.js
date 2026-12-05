@@ -610,33 +610,41 @@ function bindEvents() {
   $("#exportAllFields").addEventListener("click", () => { $("#exportFields input").forEach(input=>input.checked=true); });
   $("#exportClearFields").addEventListener("click", () => { $("#exportFields input").forEach(input=>input.checked=false); });
   $("#exportRun").addEventListener("click", async () => {
-    const fields=$("#exportFields input:checked").map(input=>input.value);
-    if(!fields.length) return toast("Choose at least one field.");
-    const scope=$("#exportScope").value;
-    const ids=scope==="selected" ? [...state.selectedLeadIds] : scope==="filtered" ? state.filtered.map(lead=>lead.id) : null;
-    if(scope==="selected" && !ids.length) return toast("Select at least one prospect first.");
-    if(scope==="filtered" && !ids.length) return toast("There are no filtered prospects to export.");
-    const format=$("#exportFormat").value;
+    const fields = $("#exportFields input:checked").map((input) => input.value);
+    if (!fields.length) return toast("Choose at least one field.");
+    const scope = $("#exportScope").value;
+    const ids = scope === "selected" ? [...state.selectedLeadIds] : scope === "filtered" ? state.filtered.map((lead) => lead.id) : null;
+    if (scope === "selected" && !ids.length) return toast("Select at least one prospect first.");
+    if (scope === "filtered" && !ids.length) return toast("There are no filtered prospects to export.");
+    const format = $("#exportFormat").value;
+    const button = $("#exportRun");
+    button.disabled = true;
     try {
-      if (format === "pdf") {
-        const source = scope === "all" ? state.leads : scope === "filtered" ? state.filtered : state.leads.filter((lead) => state.selectedLeadIds.has(lead.id));
-        const records = source.map((lead) => Object.fromEntries(fields.map((field) => [field, lead[field] ?? ""])));
-        const labels = Object.fromEntries([...$("#exportFields").querySelectorAll("input")].map((input) => [input.value, input.parentElement.textContent.trim()]));
-        const esc = (value) => escapeHtml(value && typeof value === "object" ? JSON.stringify(value, null, 2) : Array.isArray(value) ? value.join("; ") : value);
-        const printWindow = window.open("", "_blank");
-        if (!printWindow) return toast("Allow pop-ups to create your PDF report.");
-        printWindow.document.write(`<!doctype html><html><head><title>Prospect Report</title><style>body{font:12px Arial,sans-serif;color:#111;padding:28px}h1{color:#a40000;margin:0 0 5px}p{color:#666;margin:0 0 20px}.meta{margin-bottom:18px;font-size:11px}table{width:100%;border-collapse:collapse;table-layout:fixed}th{background:#a40000;color:#fff;text-align:left}th,td{border:1px solid #ddd;padding:7px;vertical-align:top;overflow-wrap:anywhere;font-size:9px}tr{break-inside:avoid}@media print{body{padding:0}@page{size:landscape;margin:12mm}}</style></head><body><h1>Prospect report</h1><div class="meta">${records.length} prospect(s) · Generated ${new Date().toLocaleString()}</div><table><thead><tr>${fields.map((field) => `<th>${esc(labels[field] || field)}</th>`).join("")}</tr></thead><tbody>${records.map((record) => `<tr>${fields.map((field) => `<td>${esc(record[field])}</td>`).join("")}</tr>`).join("")}</tbody></table><script>window.onload=()=>window.print();<\/script></body></html>`);
-        printWindow.document.close();
-        $("#exportModal").hidden=true;
-        toast("PDF report opened. Choose Save as PDF in the print dialog.");
-        return;
+      const response = await fetch("/api/export", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ format, fields, ids })
+      });
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        throw new Error(data.error || "Export failed.");
       }
-      const response=await fetch("/api/export",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({format,fields,ids})});
-      if(!response.ok){const data=await response.json();throw new Error(data.error||"Export failed.");}
-      const blob=await response.blob(); const url=URL.createObjectURL(blob); const link=document.createElement("a");
-      link.href=url; link.download=format==="json"?"prospects.json":"prospects.csv"; document.body.appendChild(link); link.click(); link.remove(); URL.revokeObjectURL(url);
-      $("#exportModal").hidden=true; toast("Your selected prospect data is ready.");
-    } catch(error){toast(error.message);}
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = format === "json" ? "cropptech-prospects.json" : format === "pdf" ? "cropptech-prospects.pdf" : "cropptech-prospects.csv";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      $("#exportModal").hidden = true;
+      toast("Downloaded " + (ids ? ids.length : state.leads.length) + " prospect(s) as " + format.toUpperCase() + ".");
+    } catch (error) {
+      toast(error.message);
+    } finally {
+      button.disabled = false;
+    }
   });
   $("#hideScanStatus").addEventListener("click", () => {
     $("#scanStatus").hidden = true;

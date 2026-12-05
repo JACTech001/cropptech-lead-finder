@@ -126,3 +126,47 @@ document.addEventListener("submit", async (event) => {
   try { await careerPersist(); careerRenderJobs(); alert("Professional profile saved on this computer."); }
   catch(error) { alert(error.message); }
 });
+
+
+function careerRenderOverview() {
+  const set = (id, value) => { const node = career$("#" + id); if (node) node.textContent = String(value ?? 0); };
+  const apps = careerState.applications || [];
+  const count = (status) => apps.filter((item) => item.status === status).length;
+  set("overviewCareerJobs", careerState.opportunities.length);
+  set("overviewCareerSaved", careerState.saved.length);
+  set("overviewCareerApplications", apps.length);
+  set("overviewCareerReviewing", count("Reviewing"));
+  set("overviewCareerApplied", count("Applied / proposal sent"));
+  set("overviewCareerInterviews", count("Interview / client response"));
+  set("overviewCareerWon", count("Won"));
+  const note = career$("#overviewCareerFeed");
+  if (note) note.textContent = career$("#careerFeedNote")?.textContent || "Open Tech Opportunities to refresh public listings.";
+  const recent = career$("#overviewCareerRecent");
+  if (recent) {
+    const rows = apps.slice(0,5);
+    recent.innerHTML = rows.length ? rows.map((item) => '<div class="recent-row"><strong>'+careerEscape(item.title)+'</strong><span>'+careerEscape(item.company||item.platform||item.kind||"Opportunity")+'</span><span>'+careerEscape(item.status||"Saved")+'</span></div>').join("") : '<div class="empty-state">No saved opportunities yet. Save a role or add a freelance project to begin.</div>';
+  }
+}
+document.addEventListener("click", (event) => {
+  const toggle = event.target.closest("[data-overview-structure]");
+  if (toggle) {
+    const selected = toggle.dataset.overviewStructure;
+    document.querySelectorAll("[data-overview-structure]").forEach((button) => {
+      const active = button.dataset.overviewStructure === selected;
+      button.classList.toggle("active", active);
+      button.setAttribute("aria-selected", String(active));
+    });
+    document.querySelectorAll("[data-overview-panel]").forEach((panel) => {
+      const active = panel.dataset.overviewPanel === selected;
+      panel.hidden = !active;
+      panel.classList.toggle("active", active);
+    });
+    if (selected === "career") careerLoad().then(careerRenderOverview).catch(() => careerRenderOverview());
+  }
+  const openCareer = event.target.closest("[data-open-career]");
+  if (openCareer) {
+    const nav = document.querySelector('[data-page="career"]');
+    if (nav) nav.click();
+    careerShowTab(openCareer.dataset.openCareer);
+  }
+});

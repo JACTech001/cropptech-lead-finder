@@ -278,13 +278,16 @@ async function handleApi(req, res, url) {
   }
 
   if (req.method === "GET" && url.pathname === "/api/career/opportunities") {
-    if (Date.now() - careerFeedCache.at > 12 * 60 * 60 * 1000) {
+    const forceRefresh = url.searchParams.get("refresh") === "1";
+    const cacheExpired = Date.now() - careerFeedCache.at > 12 * 60 * 60 * 1000;
+    let refreshErrors = null;
+    if (forceRefresh || cacheExpired) {
       const feeds = [
         ["Remotive", "https://remotive.com/api/remote-jobs?limit=250"],
         ["Arbeitnow", "https://www.arbeitnow.com/api/job-board-api"]
       ];
       const settled = await Promise.allSettled(feeds.map(async ([source, endpoint]) => {
-        const response = await fetch(endpoint, { signal: AbortSignal.timeout(12000), headers: { "Accept": "application/json", "User-Agent": "LeadFinderCareerWorkspace/1.0" } });
+        const response = await fetch(endpoint, { signal: AbortSignal.timeout(20000), headers: { "Accept": "application/json", "User-Agent": "LeadFinderCareerWorkspace/1.0" } });
         if (!response.ok) throw new Error(source + " returned HTTP " + response.status);
         const json = await response.json();
         const rows = Array.isArray(json.jobs) ? json.jobs : Array.isArray(json.data) ? json.data : [];
@@ -305,17 +308,30 @@ async function handleApi(req, res, url) {
       }));
       const items = [];
       const errors = [];
+      let successfulSources = 0;
       for (const result of settled) {
-        if (result.status === "fulfilled") items.push(...result.value);
-        else errors.push(result.reason?.message || "A job source could not be reached.");
+        if (result.status === "fulfilled") {
+          successfulSources += 1;
+          items.push(...result.value);
+        } else errors.push(result.reason?.message || "A job source could not be reached.");
       }
-      const unique = new Map(items.map((item) => [item.url, item]));
-      careerFeedCache = { at: Date.now(), items: [...unique.values()].slice(0, 250), errors };
-      fs.mkdirSync(DATA_DIR, { recursive: true });
-      fs.writeFileSync(CAREER_FEED_CACHE_FILE + ".tmp", JSON.stringify(careerFeedCache), "utf8");
-      fs.renameSync(CAREER_FEED_CACHE_FILE + ".tmp", CAREER_FEED_CACHE_FILE);
+      refreshErrors = errors;
+      // Keep usable results from any healthy source. Never replace a good cache with
+      // an all-sources-failed response, which would otherwise hide jobs for 12 hours.
+      if (successfulSources > 0) {
+        const unique = new Map(items.map((item) => [item.url, item]));
+        careerFeedCache = { at: Date.now(), items: [...unique.values()].slice(0, 250), errors };
+        fs.mkdirSync(DATA_DIR, { recursive: true });
+        fs.writeFileSync(CAREER_FEED_CACHE_FILE + ".tmp", JSON.stringify(careerFeedCache), "utf8");
+        fs.renameSync(CAREER_FEED_CACHE_FILE + ".tmp", CAREER_FEED_CACHE_FILE);
+      }
     }
-    return sendJson(res, 200, { opportunities: careerFeedCache.items, errors: careerFeedCache.errors, updatedAt: careerFeedCache.at, cached: Date.now() - careerFeedCache.at > 1000 });
+    return sendJson(res, 200, {
+      opportunities: careerFeedCache.items,
+      errors: refreshErrors || careerFeedCache.errors,
+      updatedAt: careerFeedCache.at,
+      cached: !forceRefresh && !cacheExpired
+    });
   }
 
   if (req.method === "POST" && url.pathname === "/api/export") {

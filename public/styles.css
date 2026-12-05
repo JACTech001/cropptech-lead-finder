@@ -542,3 +542,4 @@ input,select,textarea{accent-color:#315fe8}
 .lead-row-skeleton span{display:block;height:10px;border-radius:5px;background:linear-gradient(100deg,#edf1f6 20%,#f8fafc 38%,#edf1f6 56%);background-size:220% 100%;animation:career-skeleton-shimmer 1.25s ease-in-out infinite}
 .lead-row-skeleton span:nth-child(2){width:55%;margin-top:8px}
 @media(max-width:720px){.career-selection-toolbar{align-items:flex-start;flex-direction:column}.career-selection-toolbar>div{width:100%;flex-wrap:wrap}.career-selection-toolbar>div button{flex:1}}
+.career-application{position:relative;padding-left:42px!important}.career-application-select{position:absolute;left:15px;top:18px;width:16px;height:16px;accent-color:#315fe8}

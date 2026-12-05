@@ -479,3 +479,11 @@ input,select,textarea{accent-color:#333}
 .metric-symbol,.section-orbit,.activity-icon{border-radius:6px}
 .source-note{background:rgba(255,255,255,.045)}
 .hero-live-dot,.source-dot,.connection i,.live-label i{background:#a3a3a3}
+
+/* Keep secondary workspaces consistent with the neutral system */
+.opportunity-card,.detail-section,.detail-form,.detail-tab-panel,.scan-status{
+  border:0!important;box-shadow:none!important;border-radius:8px;background:#f7f7f7
+}
+.opportunity-card,.detail-section{padding:16px}
+.detail-section+.detail-section{margin-top:10px}
+.scan-status{background:#fff;border:1px solid #e8e8e8!important}

@@ -619,15 +619,6 @@ async function init() {
   } catch (error) {
     toast(error.message);
   }
-  setInterval(async () => {
-    try {
-      const data = await api("/api/summary");
-      state.summary = data.summary;
-      state.scan = data.scan || { discovered: 0 };
-      renderSummary();
-      if (data.scan?.running) updateScanStatus(data.scan);
-    } catch {}
-  }, 10000);
 }
 
 init();

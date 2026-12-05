@@ -1,4 +1,4 @@
-const careerState = { opportunities: [], saved: [], applications: [], profile: {}, activeTab: "jobs" };
+const careerState = { opportunities: [], saved: [], applications: [], profile: {}, activeTab: "jobs", selectedJobIds: new Set(), visibleJobs: [] };
 const career$ = (selector) => document.querySelector(selector);
 const careerEscape = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 async function careerApi(url, options={}) {
@@ -42,13 +42,38 @@ function careerRenderJobs() {
     const text = [job.title,job.company,job.location,job.description,...job.tags].join(" ").toLowerCase();
     return (!q || text.includes(q)) && (!type || careerClassify(job) === type) && (remote !== "remote" || job.remote) && (level !== "entry" || /junior|entry|graduate|intern|associate|trainee/i.test(job.title + " " + job.description));
   });
+  careerState.visibleJobs = rows;
+  career$("#careerSelectionCount").textContent = careerState.selectedJobIds.size + " selected";
+  const selectedVisible = rows.filter((job)=>careerState.selectedJobIds.has(job.id)).length;
+  career$("#careerSelectVisible").checked = rows.length > 0 && selectedVisible === rows.length;
+  career$("#careerSelectVisible").indeterminate = selectedVisible > 0 && selectedVisible < rows.length;
   career$("#careerJobList").innerHTML = rows.length ? rows.map((job) => {
     const saved = careerState.saved.some((item) => item.id === job.id);
     const snippet = job.description.replace(/\s+/g," ").slice(0,230);
     const matchScore = careerMatchScore(job);
-    return '<article class="career-job-card"><div><h3>'+careerEscape(job.title)+'</h3><div class="career-job-company">'+careerEscape(job.company)+' · '+careerEscape(job.location)+'</div><div class="career-job-meta"><a class="career-source-link" href="'+careerEscape(job.sourceUrl || job.url)+'" target="_blank" rel="noreferrer">'+careerEscape(job.source)+'</a><span>'+careerEscape(job.type || "Employment")+'</span><span>'+careerEscape(job.remote ? "Remote indicated" : "Location-based / unspecified")+'</span>'+(matchScore===null?"":'<span class="career-match">Skills match · '+matchScore+'%</span>')+'</div><p class="career-job-description">'+careerEscape(snippet)+(snippet.length>=230?"…":"")+'</p></div><div class="career-job-actions"><button class="career-save" data-save-job="'+careerEscape(job.id)+'">'+(saved?"Saved ✓":"Save role")+'</button><a href="'+careerEscape(job.url)+'" target="_blank" rel="noreferrer">View original ↗</a></div></article>';
+    return '<article class="career-job-card"><input class="career-job-select" type="checkbox" data-select-career-job="'+careerEscape(job.id)+'" aria-label="Select job" '+(careerState.selectedJobIds.has(job.id)?"checked":"")+'><div><h3>'+careerEscape(job.title)+'</h3><div class="career-job-company">'+careerEscape(job.company)+' · '+careerEscape(job.location)+'</div><div class="career-job-meta"><a class="career-source-link" href="'+careerEscape(job.sourceUrl || job.url)+'" target="_blank" rel="noreferrer">'+careerEscape(job.source)+'</a><span>'+careerEscape(job.type || "Employment")+'</span><span>'+careerEscape(job.remote ? "Remote indicated" : "Location-based / unspecified")+'</span>'+(matchScore===null?"":'<span class="career-match">Skills match · '+matchScore+'%</span>')+'</div><p class="career-job-description">'+careerEscape(snippet)+(snippet.length>=230?"…":"")+'</p></div><div class="career-job-actions"><button class="career-save" data-save-job="'+careerEscape(job.id)+'">'+(saved?"Saved ✓":"Save role")+'</button><a href="'+careerEscape(job.url)+'" target="_blank" rel="noreferrer">View original ↗</a></div></article>';
   }).join("") : '<div class="career-empty">No listings match these filters. Try a broader search or refresh the public feeds.</div>';
 }
+
+function careerDownloadSelected(){
+ const rows=careerState.visibleJobs.filter(job=>careerState.selectedJobIds.has(job.id));
+ if(!rows.length){alert("Select at least one visible job to download.");return;}
+ const format=career$("#careerExportFormat").value;
+ const keys=["title","company","location","type","source","remote","date","url","description","tags"];
+ const records=rows.map(job=>Object.fromEntries(keys.map(key=>[key,Array.isArray(job[key])?job[key].join("; "):job[key]??""])));
+ if(format==="pdf"){
+  const win=window.open("","_blank");
+  if(!win){alert("Allow pop-ups to create the PDF report.");return;}
+  const cards=records.map(row=>'<article><h2>'+careerEscape(row.title)+'</h2><p>'+careerEscape(row.company)+' · '+careerEscape(row.location)+' · '+careerEscape(row.type)+'</p><p>'+careerEscape(row.description)+'</p><small>'+careerEscape(row.source)+' · '+careerEscape(row.date)+'</small><p><a href="'+careerEscape(row.url)+'">'+careerEscape(row.url)+'</a></p></article>').join("");
+  win.document.write('<!doctype html><html><head><meta charset="utf-8"><title>Selected tech opportunities</title><style>body{font:12px Arial;color:#172235;padding:28px}article{border-bottom:1px solid #ddd;padding:12px 0;break-inside:avoid}h2{font-size:15px}p,small{color:#68758a}a{color:#315fe8;word-break:break-all}</style></head><body><h1>Selected tech opportunities</h1><p>'+rows.length+' selected · '+new Date().toLocaleString()+'</p>'+cards+'<script>window.onload=()=>window.print();<\\/script></body></html>');
+  win.document.close();return;
+ }
+ const quote=value=>'"'+String(value??"").replace(/"/g,'""')+'"';
+ const content=format==="json"?JSON.stringify(records,null,2):[keys.map(quote).join(","),...records.map(row=>keys.map(key=>quote(row[key])).join(","))].join("\r\n");
+ const blob=new Blob([content],{type:format==="json"?"application/json;charset=utf-8":"text/csv;charset=utf-8"});
+ const url=URL.createObjectURL(blob),link=document.createElement("a");link.href=url;link.download="selected-tech-opportunities."+format;document.body.appendChild(link);link.click();link.remove();URL.revokeObjectURL(url);
+}
+
 function careerRenderApplications() {
   const stages = ["Saved","Reviewing","Applied / proposal sent","Interview / client response","Won","Rejected"];
   career$("#careerStageSummary").innerHTML = stages.slice(0,5).map((stage) => '<div class="career-stage"><span>'+careerEscape(stage)+'</span><strong>'+careerState.applications.filter((item)=>item.status===stage).length+'</strong></div>').join("");
@@ -109,6 +134,8 @@ function careerOpenManual() {
   career$("#careerManualForm").elements.title.focus();
 }
 document.addEventListener("click", async (event) => {
+ if(event.target.closest("#careerExportSelected")) careerDownloadSelected();
+ if(event.target.closest("#careerClearSelection")){careerState.selectedJobIds.clear();careerRenderJobs();}
   const nav = event.target.closest('[data-page="career"]');
   if (nav) { setTimeout(() => careerLoad(), 0); careerShowTab("jobs"); }
   const tab = event.target.closest("[data-career-tab]");
@@ -129,6 +156,9 @@ document.addEventListener("click", async (event) => {
   if (del) { careerState.applications=careerState.applications.filter((item)=>item.id!==del.dataset.deleteApplication); careerState.saved=careerState.saved.filter((item)=>item.id!==del.dataset.deleteApplication); await careerPersist(); careerRenderApplications(); careerRenderJobs(); }
 });
 document.addEventListener("change", async (event) => {
+ const jobCheck=event.target.closest("[data-select-career-job]");
+ if(jobCheck){if(jobCheck.checked)careerState.selectedJobIds.add(jobCheck.dataset.selectCareerJob);else careerState.selectedJobIds.delete(jobCheck.dataset.selectCareerJob);careerRenderJobs();return;}
+ if(event.target.id==="careerSelectVisible"){careerState.visibleJobs.forEach(job=>event.target.checked?careerState.selectedJobIds.add(job.id):careerState.selectedJobIds.delete(job.id));careerRenderJobs();return;}
   const status = event.target.closest("[data-application-status]");
   if (status) { const item=careerState.applications.find((row)=>row.id===status.dataset.applicationStatus); if(item){item.status=status.value;await careerPersist();careerRenderApplications();} }
 });

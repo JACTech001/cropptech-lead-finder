@@ -86,6 +86,23 @@ function careerDownloadApplications(){
  careerDownloadRecords(records,career$("#careerApplicationExportFormat").value,"career-applications","Applications and proposals");
 }
 
+function careerUpdateJobSelectionUI() {
+ const rows=careerState.visibleJobs||[];
+ const selectedVisible=rows.filter(job=>careerState.selectedJobIds.has(job.id)).length;
+ career$("#careerSelectionCount").textContent=careerState.selectedJobIds.size+" selected";
+ const all=career$("#careerSelectVisible");
+ all.checked=rows.length>0&&selectedVisible===rows.length;
+ all.indeterminate=selectedVisible>0&&selectedVisible<rows.length;
+}
+function careerUpdateApplicationSelectionUI() {
+ const apps=careerState.applications||[];
+ const selected=apps.filter(item=>careerState.selectedApplicationIds.has(item.id)).length;
+ career$("#careerApplicationSelectionCount").textContent=careerState.selectedApplicationIds.size+" selected";
+ const all=career$("#careerSelectAllApplications");
+ all.checked=apps.length>0&&selected===apps.length;
+ all.indeterminate=selected>0&&selected<apps.length;
+}
+
 function careerRenderApplications(){
  const stages=["Saved","Reviewing","Applied / proposal sent","Interview / client response","Won","Rejected"];
  const apps=careerState.applications.slice().sort((a,b)=>(a.deadline||"9999").localeCompare(b.deadline||"9999"));
@@ -194,11 +211,11 @@ document.addEventListener("click", async (event) => {
 });
 document.addEventListener("change", async (event) => {
  const appCheck=event.target.closest("[data-select-application]");
- if(appCheck){if(appCheck.checked)careerState.selectedApplicationIds.add(appCheck.dataset.selectApplication);else careerState.selectedApplicationIds.delete(appCheck.dataset.selectApplication);careerRenderApplications();return;}
- if(event.target.id==="careerSelectAllApplications"){careerState.applications.forEach(item=>event.target.checked?careerState.selectedApplicationIds.add(item.id):careerState.selectedApplicationIds.delete(item.id));careerRenderApplications();return;}
+ if(appCheck){if(appCheck.checked)careerState.selectedApplicationIds.add(appCheck.dataset.selectApplication);else careerState.selectedApplicationIds.delete(appCheck.dataset.selectApplication);careerUpdateApplicationSelectionUI();return;}
+ if(event.target.id==="careerSelectAllApplications"){careerState.applications.forEach(item=>event.target.checked?careerState.selectedApplicationIds.add(item.id):careerState.selectedApplicationIds.delete(item.id));career$("#careerApplicationList").querySelectorAll("[data-select-application]").forEach(input=>{input.checked=event.target.checked;});careerUpdateApplicationSelectionUI();return;}
  const jobCheck=event.target.closest("[data-select-career-job]");
- if(jobCheck){if(jobCheck.checked)careerState.selectedJobIds.add(jobCheck.dataset.selectCareerJob);else careerState.selectedJobIds.delete(jobCheck.dataset.selectCareerJob);careerRenderJobs();return;}
- if(event.target.id==="careerSelectVisible"){careerState.visibleJobs.forEach(job=>event.target.checked?careerState.selectedJobIds.add(job.id):careerState.selectedJobIds.delete(job.id));careerRenderJobs();return;}
+ if(jobCheck){if(jobCheck.checked)careerState.selectedJobIds.add(jobCheck.dataset.selectCareerJob);else careerState.selectedJobIds.delete(jobCheck.dataset.selectCareerJob);careerUpdateJobSelectionUI();return;}
+ if(event.target.id==="careerSelectVisible"){careerState.visibleJobs.forEach(job=>event.target.checked?careerState.selectedJobIds.add(job.id):careerState.selectedJobIds.delete(job.id));career$("#careerJobList").querySelectorAll("[data-select-career-job]").forEach(input=>{input.checked=event.target.checked;});careerUpdateJobSelectionUI();return;}
   const status = event.target.closest("[data-application-status]");
   if (status) { const item=careerState.applications.find((row)=>row.id===status.dataset.applicationStatus); if(item){item.status=status.value;await careerPersist();careerRenderApplications();} }
 });

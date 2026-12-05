@@ -58,8 +58,33 @@ function careerSaveProfileForm() {
   const form = career$("#careerProfileForm");
   careerState.profile = Object.fromEntries(new FormData(form).entries());
 }
+
+function careerJobSkeletons(count=4) {
+  return Array.from({length:count},()=>'<article class="career-job-skeleton" aria-hidden="true"><div class="skeleton-line skeleton-title"></div><div class="skeleton-line skeleton-company"></div><div class="skeleton-chip-row"><span class="skeleton-chip"></span><span class="skeleton-chip"></span><span class="skeleton-chip"></span></div><div class="skeleton-line skeleton-description"></div><div class="skeleton-line skeleton-description short"></div></article>').join("");
+}
+function careerRowSkeletons(count=3) {
+  return Array.from({length:count},()=>'<div class="career-row-skeleton" aria-hidden="true"><span class="skeleton-line skeleton-row-title"></span><span class="skeleton-line skeleton-row-meta"></span><span class="skeleton-line skeleton-row-status"></span></div>').join("");
+}
+function careerSetLoading(loading) {
+  const jobs = career$("#careerJobList");
+  const applications = career$("#careerApplicationList");
+  const stages = career$("#careerStageSummary");
+  const recent = career$("#overviewCareerRecent");
+  if (jobs) { jobs.setAttribute("aria-busy",String(loading)); if (loading) jobs.innerHTML=careerJobSkeletons(); }
+  if (applications) { applications.setAttribute("aria-busy",String(loading)); if (loading) applications.innerHTML=careerRowSkeletons(3); }
+  if (stages && loading) stages.innerHTML=Array.from({length:5},()=>'<div class="career-stage career-stage-skeleton"><span class="skeleton-line"></span><strong class="skeleton-line"></strong></div>').join("");
+  if (recent) { recent.setAttribute("aria-busy",String(loading)); if (loading) recent.innerHTML=careerRowSkeletons(3); }
+  const metricIds=["overviewCareerJobs","overviewCareerSaved","overviewCareerApplications","overviewCareerReviewing","overviewCareerApplied","overviewCareerInterviews","overviewCareerWon"];
+  metricIds.forEach((id)=>{const node=career$("#"+id);if(node){node.classList.toggle("skeleton-metric",loading);if(loading)node.textContent="";}});
+  const feed=career$("#careerFeedNote");
+  if(feed && loading) feed.textContent="Loading current opportunities…";
+  const overviewFeed=career$("#overviewCareerFeed");
+  if(overviewFeed && loading) overviewFeed.textContent="Loading your career workspace…";
+}
+
 async function careerLoad(refresh=false) {
-  career$("#careerFeedNote").textContent = "Checking public job-board feeds…";
+  careerSetLoading(true);
+  career$("#careerFeedNote").textContent = refresh ? "Refreshing public job-board feeds…" : "Checking public job-board feeds…";
   try {
     const [feed,data] = await Promise.all([careerApi("/api/career/opportunities"+(refresh?"?refresh=1":"")),careerApi("/api/career/data")]);
     careerState.opportunities = feed.opportunities || [];
@@ -74,6 +99,8 @@ async function careerLoad(refresh=false) {
   } catch(error) {
     career$("#careerFeedNote").textContent = "Could not load listings: "+error.message+". You can still use freelance channels and manually track opportunities.";
     career$("#careerJobList").innerHTML = '<div class="career-empty">Public job feeds are temporarily unavailable. Try Refresh opportunities later.</div>';
+  } finally {
+    careerSetLoading(false);
   }
 }
 function careerOpenManual() {
@@ -129,7 +156,7 @@ document.addEventListener("submit", async (event) => {
 
 
 function careerRenderOverview() {
-  const set = (id, value) => { const node = career$("#" + id); if (node) node.textContent = String(value ?? 0); };
+  const set = (id, value) => { const node = career$("#" + id); if (node) { node.textContent = String(value ?? 0); node.classList.remove("skeleton-metric"); } };
   const apps = careerState.applications || [];
   const count = (status) => apps.filter((item) => item.status === status).length;
   set("overviewCareerJobs", careerState.opportunities.length);

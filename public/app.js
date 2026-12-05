@@ -2,6 +2,7 @@ const state = {
   config: null,
   summary: { total: 0, withEmail: 0, withPhone: 0, qualified: 0, contacted: 0, target: 200 },
   leads: [],
+  leadsLoaded: false,
   filtered: [],
   selectedLeadIds: new Set(),
   leadPage: 1,
@@ -53,7 +54,7 @@ function showPage(name) {
   $("#pageCrumb").textContent = labels[name] || "Overview";
   closeMobileSidebar();
   if (name === "discover") populateDiscoveryInfo();
-  if (name === "leads") loadLeads();
+  if (name === "leads") loadLeads().catch((error) => toast(error.message));
   if (name === "pipeline") renderPipeline();
   if (name === "outreach") loadOutreach().catch((error) => toast("Could not load prospects: " + error.message));
 }
@@ -111,6 +112,7 @@ async function loadHome() {
   state.summary = summary.summary;
   state.scan = summary.scan || { discovered: 0 };
   state.leads = leads.leads;
+  state.leadsLoaded = true;
   renderSummary();
   renderRecent();
   updateScanStatus(summary.scan);
@@ -121,6 +123,7 @@ async function loadOutreach() {
   state.summary = summary.summary;
   state.scan = summary.scan || { discovered: 0 };
   state.leads = Array.isArray(leads.leads) ? leads.leads : [];
+  state.leadsLoaded = true;
   renderSummary();
   renderOutreach();
 }
@@ -138,27 +141,41 @@ function populateFilters() {
   industrySelect.value = oldIndustry;
 }
 
-async function loadLeads() {
+async function loadLeads(forceRefresh = false) {
   const body = $("#leadsTable");
-  body.setAttribute("aria-busy","true");
-  body.innerHTML = Array.from({length:6},()=>`<tr class="lead-row-skeleton" aria-hidden="true"><td colspan="8"><span></span><span></span></td></tr>`).join("");
-  const params = new URLSearchParams();
-  const q = $("#searchInput").value.trim();
+  if (!state.leadsLoaded || forceRefresh) {
+    body.setAttribute("aria-busy","true");
+    body.innerHTML = Array.from({length:6},()=>`<tr class="lead-row-skeleton" aria-hidden="true"><td colspan="8"><span></span><span></span></td></tr>`).join("");
+    try {
+      const data = await api("/api/leads");
+      state.leads = Array.isArray(data.leads) ? data.leads : [];
+      state.leadsLoaded = true;
+      populateFilters();
+    } catch(error) {
+      body.innerHTML = `<tr><td colspan="8" class="table-empty">Could not load prospects. Please try again.</td></tr>`;
+      throw error;
+    } finally {
+      body.setAttribute("aria-busy","false");
+    }
+  }
+  const q = $("#searchInput").value.trim().toLowerCase();
   const city = $("#cityFilter").value;
   const industry = $("#industryFilter").value;
   const qualification = $("#qualificationFilter").value;
-  if (q) params.set("q", q);
-  if (city) params.set("city", city);
-  if (industry) params.set("industry", industry);
-  if (qualification) params.set("qualification", qualification);
-  if ($("#emailOnly").checked) params.set("email", "1");
   const outreach = $("#outreachFilter").value;
-  if (outreach) params.set("outreach", outreach);
-  try { const data = await api("/api/leads?" + params.toString()); state.filtered = data.leads; state.leadPage = 1; renderLeads(); }
-  catch(error){ body.innerHTML = `<tr><td colspan="8" class="table-empty">Could not load prospects. Please try again.</td></tr>`; throw error; }
-  finally { body.setAttribute("aria-busy","false"); }
+  const emailOnly = $("#emailOnly").checked;
+  state.filtered = state.leads.filter((lead) => {
+    const searchable = [lead.name,lead.publicEmail,lead.phone,lead.city,lead.industry,lead.address].join(" ").toLowerCase();
+    return (!q || searchable.includes(q))
+      && (!city || lead.city === city)
+      && (!industry || lead.industry === industry)
+      && (!qualification || (lead.qualification || "New") === qualification)
+      && (!outreach || (lead.outreachStatus || "Not contacted") === outreach)
+      && (!emailOnly || Boolean(lead.publicEmail || (lead.emailCandidates || []).length));
+  });
+  state.leadPage = 1;
+  renderLeads();
 }
-
 function updateLeadSelectionUI() {
   $("#selectionCount").textContent = `${state.selectedLeadIds.size} selected`;
   const offset=(state.leadPage-1)*state.leadPageSize;
@@ -429,6 +446,7 @@ async function pollScan() {
     updateScanStatus(data.scan);
     const leads = await api("/api/leads");
     state.leads = leads.leads;
+    state.leadsLoaded = true;
     renderRecent();
     if ($("#page-leads").classList.contains("active")) await loadLeads();
     if ($("#page-pipeline").classList.contains("active")) renderPipeline();
@@ -536,7 +554,8 @@ function bindEvents() {
   $("#previewPrevious").addEventListener("click", () => { const n = outreachSelected().length; if (n) { state.outreachIndex = (state.outreachIndex - 1 + n) % n; renderOutreach(); } });
   $("#previewNext").addEventListener("click", () => { const n = outreachSelected().length; if (n) { state.outreachIndex = (state.outreachIndex + 1) % n; renderOutreach(); } });
   $("#regenerateDraft").addEventListener("click", renderOutreach);
-  $("#refreshOutreach").addEventListener("click", async () => { const data = await api("/api/leads"); state.leads = data.leads; renderOutreach(); toast("Prospects refreshed."); });
+  $("#refreshOutreach").addEventListener("click", async () => { const data = await api("/api/leads"); state.leads = data.leads; state.leadsLoaded = true; renderOutreach(); toast("Prospects refreshed."); });
+  $("#refreshLeads").addEventListener("click", async () => { try { await loadLeads(true); toast("Prospects refreshed."); } catch(error) { toast(error.message); } });
   $("#openCommunication").addEventListener("click", async () => {
     const lead = outreachSelected()[state.outreachIndex]; if (!lead) return;
     const body = $("#draftBody").value;

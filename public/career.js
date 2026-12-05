@@ -1,4 +1,4 @@
-const careerState = { opportunities: [], saved: [], applications: [], profile: {}, activeTab: "jobs", selectedJobIds: new Set(), visibleJobs: [] };
+const careerState = { opportunities: [], saved: [], applications: [], profile: {}, activeTab: "jobs", selectedJobIds: new Set(), visibleJobs: [], selectedApplicationIds: new Set() };
 const career$ = (selector) => document.querySelector(selector);
 const careerEscape = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 async function careerApi(url, options={}) {
@@ -55,29 +55,44 @@ function careerRenderJobs() {
   }).join("") : '<div class="career-empty">No listings match these filters. Try a broader search or refresh the public feeds.</div>';
 }
 
-function careerDownloadSelected(){
- const rows=careerState.visibleJobs.filter(job=>careerState.selectedJobIds.has(job.id));
- if(!rows.length){alert("Select at least one visible job to download.");return;}
- const format=career$("#careerExportFormat").value;
- const keys=["title","company","location","type","source","remote","date","url","description","tags"];
- const records=rows.map(job=>Object.fromEntries(keys.map(key=>[key,Array.isArray(job[key])?job[key].join("; "):job[key]??""])));
+
+function careerDownloadRecords(records,format,filename,title){
+ if(!records.length){alert("There are no records to download.");return;}
  if(format==="pdf"){
-  const win=window.open("","_blank");
-  if(!win){alert("Allow pop-ups to create the PDF report.");return;}
-  const cards=records.map(row=>'<article><h2>'+careerEscape(row.title)+'</h2><p>'+careerEscape(row.company)+' · '+careerEscape(row.location)+' · '+careerEscape(row.type)+'</p><p>'+careerEscape(row.description)+'</p><small>'+careerEscape(row.source)+' · '+careerEscape(row.date)+'</small><p><a href="'+careerEscape(row.url)+'">'+careerEscape(row.url)+'</a></p></article>').join("");
-  win.document.write('<!doctype html><html><head><meta charset="utf-8"><title>Selected tech opportunities</title><style>body{font:12px Arial;color:#172235;padding:28px}article{border-bottom:1px solid #ddd;padding:12px 0;break-inside:avoid}h2{font-size:15px}p,small{color:#68758a}a{color:#315fe8;word-break:break-all}</style></head><body><h1>Selected tech opportunities</h1><p>'+rows.length+' selected · '+new Date().toLocaleString()+'</p>'+cards+'<script>window.onload=()=>window.print();<\\/script></body></html>');
+  const win=window.open("","_blank");if(!win){alert("Allow pop-ups to create the PDF report.");return;}
+  const keys=Object.keys(records[0]||{}),esc=value=>careerEscape(Array.isArray(value)?value.join("; "):value&&typeof value==="object"?JSON.stringify(value):value);
+  const rows=records.map(record=>'<article><h2>'+esc(record.title||record.name||"Record")+'</h2>'+keys.filter(key=>key!=="title"&&record[key]!==""&&record[key]!==null&&record[key]!==undefined).map(key=>'<p><strong>'+esc(key)+':</strong> '+esc(record[key])+'</p>').join("")+'</article>').join("");
+  win.document.write('<!doctype html><html><head><meta charset="utf-8"><title>'+careerEscape(title)+'</title><style>body{font:12px Arial;color:#172235;padding:28px}article{border-bottom:1px solid #ddd;padding:12px 0;break-inside:avoid}h2{font-size:15px}p{line-height:1.45;overflow-wrap:anywhere}</style></head><body><h1>'+careerEscape(title)+'</h1><p>'+records.length+' records · Generated '+new Date().toLocaleString()+'</p>'+rows+'<script>window.onload=()=>window.print();<\\/script></body></html>');
   win.document.close();return;
  }
- const quote=value=>'"'+String(value??"").replace(/"/g,'""')+'"';
- const content=format==="json"?JSON.stringify(records,null,2):[keys.map(quote).join(","),...records.map(row=>keys.map(key=>quote(row[key])).join(","))].join("\r\n");
+ const keys=Object.keys(records[0]||{}),quote=value=>'"'+String(Array.isArray(value)?value.join("; "):value??"").replace(/"/g,'""')+'"';
+ const content=format==="json"?JSON.stringify(records,null,2):[keys.map(quote).join(","),...records.map(row=>keys.map(key=>quote(row[key])).join(","))].join("\\r\\n");
  const blob=new Blob([content],{type:format==="json"?"application/json;charset=utf-8":"text/csv;charset=utf-8"});
- const url=URL.createObjectURL(blob),link=document.createElement("a");link.href=url;link.download="selected-tech-opportunities."+format;document.body.appendChild(link);link.click();link.remove();URL.revokeObjectURL(url);
+ const url=URL.createObjectURL(blob),link=document.createElement("a");link.href=url;link.download=filename+"."+format;document.body.appendChild(link);link.click();link.remove();URL.revokeObjectURL(url);
+}
+function careerDownloadSelected(){
+ const scope=career$("#careerJobExportScope").value,rows=scope==="all"?careerState.opportunities:careerState.opportunities.filter(job=>careerState.selectedJobIds.has(job.id));
+ const keys=["title","company","location","type","source","remote","date","url","description","tags"];
+ const records=rows.map(job=>Object.fromEntries(keys.map(key=>[key,job[key]??""])));
+ if(scope==="selected"&&!records.length){alert("Select at least one job first.");return;}
+ careerDownloadRecords(records,career$("#careerExportFormat").value,"tech-opportunities","Tech opportunities");
+}
+function careerDownloadApplications(){
+ const scope=career$("#careerApplicationExportScope").value,rows=scope==="all"?careerState.applications:careerState.applications.filter(item=>careerState.selectedApplicationIds.has(item.id));
+ const keys=["title","company","platform","kind","status","deadline","url","notes","id"];
+ const records=rows.map(item=>Object.fromEntries(keys.map(key=>[key,item[key]??""])));
+ if(scope==="selected"&&!records.length){alert("Select at least one application first.");return;}
+ careerDownloadRecords(records,career$("#careerApplicationExportFormat").value,"career-applications","Applications and proposals");
 }
 
-function careerRenderApplications() {
-  const stages = ["Saved","Reviewing","Applied / proposal sent","Interview / client response","Won","Rejected"];
-  career$("#careerStageSummary").innerHTML = stages.slice(0,5).map((stage) => '<div class="career-stage"><span>'+careerEscape(stage)+'</span><strong>'+careerState.applications.filter((item)=>item.status===stage).length+'</strong></div>').join("");
-  career$("#careerApplicationList").innerHTML = careerState.applications.length ? careerState.applications.slice().sort((a,b)=>(a.deadline||"9999").localeCompare(b.deadline||"9999")).map((item) => '<article class="career-application"><div><h3>'+careerEscape(item.title)+'</h3><p>'+careerEscape(item.company||item.platform||"Opportunity")+' · '+careerEscape(item.kind||"Job")+(item.deadline?" · Deadline: "+careerEscape(item.deadline):"")+'</p>'+(item.url?'<p><a href="'+careerEscape(item.url)+'" target="_blank" rel="noreferrer">Open source listing ↗</a></p>':"")+(item.notes?'<p>'+careerEscape(item.notes)+'</p>':"")+'</div><div class="career-application-controls"><select data-application-status="'+careerEscape(item.id)+'">'+stages.map((stage)=>'<option '+(item.status===stage?"selected":"")+'>'+stage+'</option>').join("")+'</select><button data-delete-application="'+careerEscape(item.id)+'" aria-label="Delete application">Delete</button></div></article>').join("") : '<div class="career-empty">No applications tracked yet. Save a job or add a freelance project to begin.</div>';
+function careerRenderApplications(){
+ const stages=["Saved","Reviewing","Applied / proposal sent","Interview / client response","Won","Rejected"];
+ const apps=careerState.applications.slice().sort((a,b)=>(a.deadline||"9999").localeCompare(b.deadline||"9999"));
+ career$("#careerStageSummary").innerHTML=stages.slice(0,5).map(stage=>'<div class="career-stage"><span>'+careerEscape(stage)+'</span><strong>'+careerState.applications.filter(item=>item.status===stage).length+'</strong></div>').join("");
+ career$("#careerApplicationSelectionCount").textContent=careerState.selectedApplicationIds.size+" selected";
+ career$("#careerSelectAllApplications").checked=apps.length>0&&apps.every(item=>careerState.selectedApplicationIds.has(item.id));
+ career$("#careerSelectAllApplications").indeterminate=apps.some(item=>careerState.selectedApplicationIds.has(item.id))&&!career$("#careerSelectAllApplications").checked;
+ career$("#careerApplicationList").innerHTML=apps.length?apps.map(item=>'<article class="career-application"><input class="career-application-select" type="checkbox" data-select-application="'+careerEscape(item.id)+'" aria-label="Select application: '+careerEscape(item.title)+'" '+(careerState.selectedApplicationIds.has(item.id)?"checked":"")+'><div><h3>'+careerEscape(item.title)+'</h3><p>'+careerEscape(item.company||item.platform||"Opportunity")+' · '+careerEscape(item.kind||"Job")+(item.deadline?" · Deadline: "+careerEscape(item.deadline):"")+'</p>'+(item.url?'<p><a href="'+careerEscape(item.url)+'" target="_blank" rel="noreferrer">Open source listing ↗</a></p>':"")+(item.notes?'<p>'+careerEscape(item.notes)+'</p>':"")+'</div><div class="career-application-controls"><select data-application-status="'+careerEscape(item.id)+'">'+stages.map(stage=>'<option '+(item.status===stage?"selected":"")+'>'+stage+'</option>').join("")+'</select><button data-delete-application="'+careerEscape(item.id)+'" aria-label="Delete application">Delete</button></div></article>').join(""):'<div class="career-empty">No applications tracked yet. Save a job or add a freelance project to begin.</div>';
 }
 function careerSaveProfileForm() {
   const form = career$("#careerProfileForm");
@@ -134,8 +149,8 @@ function careerOpenManual() {
   career$("#careerManualForm").elements.title.focus();
 }
 document.addEventListener("click", async (event) => {
- if(event.target.closest("#careerExportSelected")) careerDownloadSelected();
- if(event.target.closest("#careerClearSelection")){careerState.selectedJobIds.clear();careerRenderJobs();}
+ if(event.target.closest("#careerExportSelected")) careerDownloadSelected();\n if(event.target.closest("#careerExportApplications")) careerDownloadApplications();
+ if(event.target.closest("#careerClearSelection")){careerState.selectedJobIds.clear();careerRenderJobs();}\n if(event.target.closest("#careerClearApplicationSelection")){careerState.selectedApplicationIds.clear();careerRenderApplications();}
   const nav = event.target.closest('[data-page="career"]');
   if (nav) { setTimeout(() => careerLoad(), 0); careerShowTab("jobs"); }
   const tab = event.target.closest("[data-career-tab]");
@@ -156,7 +171,7 @@ document.addEventListener("click", async (event) => {
   if (del) { careerState.applications=careerState.applications.filter((item)=>item.id!==del.dataset.deleteApplication); careerState.saved=careerState.saved.filter((item)=>item.id!==del.dataset.deleteApplication); await careerPersist(); careerRenderApplications(); careerRenderJobs(); }
 });
 document.addEventListener("change", async (event) => {
- const jobCheck=event.target.closest("[data-select-career-job]");
+ const appCheck=event.target.closest("[data-select-application]");\n if(appCheck){if(appCheck.checked)careerState.selectedApplicationIds.add(appCheck.dataset.selectApplication);else careerState.selectedApplicationIds.delete(appCheck.dataset.selectApplication);careerRenderApplications();return;}\n if(event.target.id==="careerSelectAllApplications"){careerState.applications.forEach(item=>event.target.checked?careerState.selectedApplicationIds.add(item.id):careerState.selectedApplicationIds.delete(item.id));careerRenderApplications();return;}\n const jobCheck=event.target.closest("[data-select-career-job]");
  if(jobCheck){if(jobCheck.checked)careerState.selectedJobIds.add(jobCheck.dataset.selectCareerJob);else careerState.selectedJobIds.delete(jobCheck.dataset.selectCareerJob);careerRenderJobs();return;}
  if(event.target.id==="careerSelectVisible"){careerState.visibleJobs.forEach(job=>event.target.checked?careerState.selectedJobIds.add(job.id):careerState.selectedJobIds.delete(job.id));careerRenderJobs();return;}
   const status = event.target.closest("[data-application-status]");

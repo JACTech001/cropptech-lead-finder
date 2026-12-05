@@ -40,6 +40,69 @@ let scanState = {
   errors: []
 };
 
+
+function createProspectPdf(records, fields, labels) {
+  const clean = (value) => String(value ?? "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^\x20-\x7E]/g, "?");
+  const wrap = (value, width = 88) => {
+    const words = clean(value).split(/\s+/);
+    const lines = [];
+    let line = "";
+    for (const word of words) {
+      if (word.length > width) {
+        if (line) lines.push(line), line = "";
+        for (let i = 0; i < word.length; i += width) lines.push(word.slice(i, i + width));
+      } else if (!line) line = word;
+      else if ((line + " " + word).length <= width) line += " " + word;
+      else { lines.push(line); line = word; }
+    }
+    if (line) lines.push(line);
+    return lines.length ? lines : [""];
+  };
+  const lines = ["CROPPTECH - PROSPECT REPORT", records.length + " prospect(s) | Generated " + new Date().toISOString().slice(0, 16).replace("T", " ") + " UTC", ""];
+  records.forEach((record, index) => {
+    lines.push((index + 1) + ". " + clean(record.name || "Unnamed business"));
+    fields.filter((field) => field !== "name").forEach((field) => {
+      const raw = record[field];
+      const value = Array.isArray(raw) ? raw.join("; ") : raw && typeof raw === "object" ? JSON.stringify(raw) : String(raw ?? "");
+      wrap((labels[field] || field) + ": " + value).forEach((line) => lines.push(line));
+    });
+    lines.push("");
+  });
+  const pageLines = [];
+  for (let i = 0; i < lines.length; i += 48) pageLines.push(lines.slice(i, i + 48));
+  const objects = [];
+  const add = (value) => { objects.push(value); return objects.length; };
+  const catalogId = add("");
+  const pagesId = add("");
+  const fontId = add("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>");
+  const pageIds = [];
+  for (const page of pageLines) {
+    const commands = ["BT", "/F1 9 Tf", "48 754 Td", "12 TL"];
+    page.forEach((line) => {
+      const escaped = line.replace(/\\/g, "\\\\").replace(/\(/g, "\\(").replace(/\)/g, "\\)");
+      commands.push("(" + escaped + ") Tj", "T*");
+    });
+    commands.push("ET");
+    const stream = commands.join("\n");
+    const contentId = add("<< /Length " + Buffer.byteLength(stream, "ascii") + " >>\nstream\n" + stream + "\nendstream");
+    const pageId = add("<< /Type /Page /Parent " + pagesId + " 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 " + fontId + " 0 R >> >> /Contents " + contentId + " 0 R >>");
+    pageIds.push(pageId);
+  }
+  objects[catalogId - 1] = "<< /Type /Catalog /Pages " + pagesId + " 0 R >>";
+  objects[pagesId - 1] = "<< /Type /Pages /Kids [" + pageIds.map((id) => id + " 0 R").join(" ") + "] /Count " + pageIds.length + " >>";
+  let pdf = "%PDF-1.4\n%PDFGEN\n";
+  const offsets = [0];
+  objects.forEach((object, index) => {
+    offsets.push(Buffer.byteLength(pdf, "ascii"));
+    pdf += (index + 1) + " 0 obj\n" + object + "\nendobj\n";
+  });
+  const xrefOffset = Buffer.byteLength(pdf, "ascii");
+  pdf += "xref\n0 " + (objects.length + 1) + "\n0000000000 65535 f \n";
+  offsets.slice(1).forEach((offset) => { pdf += String(offset).padStart(10, "0") + " 00000 n \n"; });
+  pdf += "trailer\n<< /Size " + (objects.length + 1) + " /Root " + catalogId + " 0 R >>\nstartxref\n" + xrefOffset + "\n%%EOF";
+  return Buffer.from(pdf, "ascii");
+}
+
 function readLeads() {
   try {
     return JSON.parse(fs.readFileSync(DATA_FILE, "utf8"));
@@ -336,7 +399,7 @@ async function handleApi(req, res, url) {
 
   if (req.method === "POST" && url.pathname === "/api/export") {
     const body = await readBody(req);
-    const format = body.format === "json" ? "json" : "csv";
+    const format = ["json", "csv", "pdf"].includes(body.format) ? body.format : "csv";
     const fields = Array.isArray(body.fields) ? body.fields : [];
     const allowedFields = {
       name: "Business Name", industry: "Industry", city: "City", address: "Address",
@@ -352,6 +415,12 @@ async function handleApi(req, res, url) {
     if (!selectedFields.length) return sendJson(res, 400, { error: "Choose at least one field to export." });
     const requestedIds = Array.isArray(body.ids) ? new Set(body.ids.map(String)) : null;
     const leads = readLeads().filter((lead) => !requestedIds || requestedIds.has(lead.id));
+    if (format === "pdf") {
+      const rows = leads.map((lead) => Object.fromEntries(selectedFields.map((field) => [field, lead[field] ?? ""])));
+      const pdf = createProspectPdf(rows, selectedFields, allowedFields);
+      res.writeHead(200, { "Content-Type": "application/pdf", "Content-Disposition": 'attachment; filename="cropptech-prospects.pdf"', "Content-Length": pdf.length, "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" });
+      return res.end(pdf);
+    }
     if (format === "json") {
       const rows = leads.map((lead) => Object.fromEntries(selectedFields.map((field) => [field, lead[field] ?? ""])));
       res.writeHead(200, { "Content-Type": "application/json; charset=utf-8", "Content-Disposition": 'attachment; filename="cropptech-prospects.json"', "Cache-Control": "no-store" });

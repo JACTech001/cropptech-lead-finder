@@ -66,7 +66,8 @@ function careerDownloadRecords(records,format,filename,title){
   win.document.close();return;
  }
  const keys=Object.keys(records[0]||{}),quote=value=>'"'+String(Array.isArray(value)?value.join("; "):value??"").replace(/"/g,'""')+'"';
- const content=format==="json"?JSON.stringify(records,null,2):[keys.map(quote).join(","),...records.map(row=>keys.map(key=>quote(row[key])).join(","))].join("\\r\\n");
+ const content=format==="json"?JSON.stringify(records,null,2):[keys.map(quote).join(","),...records.map(row=>keys.map(key=>quote(row[key])).join(","))].join("\r\n");
+");
  const blob=new Blob([content],{type:format==="json"?"application/json;charset=utf-8":"text/csv;charset=utf-8"});
  const url=URL.createObjectURL(blob),link=document.createElement("a");link.href=url;link.download=filename+"."+format;document.body.appendChild(link);link.click();link.remove();URL.revokeObjectURL(url);
 }
@@ -149,8 +150,10 @@ function careerOpenManual() {
   career$("#careerManualForm").elements.title.focus();
 }
 document.addEventListener("click", async (event) => {
- if(event.target.closest("#careerExportSelected")) careerDownloadSelected();\n if(event.target.closest("#careerExportApplications")) careerDownloadApplications();
- if(event.target.closest("#careerClearSelection")){careerState.selectedJobIds.clear();careerRenderJobs();}\n if(event.target.closest("#careerClearApplicationSelection")){careerState.selectedApplicationIds.clear();careerRenderApplications();}
+ if(event.target.closest("#careerExportSelected")) careerDownloadSelected();
+ if(event.target.closest("#careerExportApplications")) careerDownloadApplications();
+ if(event.target.closest("#careerClearSelection")){careerState.selectedJobIds.clear();careerRenderJobs();}
+ if(event.target.closest("#careerClearApplicationSelection")){careerState.selectedApplicationIds.clear();careerRenderApplications();}
   const nav = event.target.closest('[data-page="career"]');
   if (nav) { setTimeout(() => careerLoad(), 0); careerShowTab("jobs"); }
   const tab = event.target.closest("[data-career-tab]");
@@ -171,7 +174,10 @@ document.addEventListener("click", async (event) => {
   if (del) { careerState.applications=careerState.applications.filter((item)=>item.id!==del.dataset.deleteApplication); careerState.saved=careerState.saved.filter((item)=>item.id!==del.dataset.deleteApplication); await careerPersist(); careerRenderApplications(); careerRenderJobs(); }
 });
 document.addEventListener("change", async (event) => {
- const appCheck=event.target.closest("[data-select-application]");\n if(appCheck){if(appCheck.checked)careerState.selectedApplicationIds.add(appCheck.dataset.selectApplication);else careerState.selectedApplicationIds.delete(appCheck.dataset.selectApplication);careerRenderApplications();return;}\n if(event.target.id==="careerSelectAllApplications"){careerState.applications.forEach(item=>event.target.checked?careerState.selectedApplicationIds.add(item.id):careerState.selectedApplicationIds.delete(item.id));careerRenderApplications();return;}\n const jobCheck=event.target.closest("[data-select-career-job]");
+ const appCheck=event.target.closest("[data-select-application]");
+ if(appCheck){if(appCheck.checked)careerState.selectedApplicationIds.add(appCheck.dataset.selectApplication);else careerState.selectedApplicationIds.delete(appCheck.dataset.selectApplication);careerRenderApplications();return;}
+ if(event.target.id==="careerSelectAllApplications"){careerState.applications.forEach(item=>event.target.checked?careerState.selectedApplicationIds.add(item.id):careerState.selectedApplicationIds.delete(item.id));careerRenderApplications();return;}
+ const jobCheck=event.target.closest("[data-select-career-job]");
  if(jobCheck){if(jobCheck.checked)careerState.selectedJobIds.add(jobCheck.dataset.selectCareerJob);else careerState.selectedJobIds.delete(jobCheck.dataset.selectCareerJob);careerRenderJobs();return;}
  if(event.target.id==="careerSelectVisible"){careerState.visibleJobs.forEach(job=>event.target.checked?careerState.selectedJobIds.add(job.id):careerState.selectedJobIds.delete(job.id));careerRenderJobs();return;}
   const status = event.target.closest("[data-application-status]");

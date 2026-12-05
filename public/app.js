@@ -41,12 +41,15 @@ function toast(message) {
   toast.timer = setTimeout(() => element.classList.remove("show"), 2800);
 }
 
+function openMobileSidebar(){ $("#sidebar").classList.add("open"); $("#sidebarScrim").hidden=false; $("#mobileMenu").setAttribute("aria-expanded","true"); $("#mobileMenu").setAttribute("aria-label","Close navigation"); document.body.classList.add("sidebar-open"); }
+function closeMobileSidebar(){ const sidebar=$("#sidebar"),scrim=$("#sidebarScrim"); if(!sidebar||!scrim)return; sidebar.classList.remove("open");scrim.hidden=true;$("#mobileMenu").setAttribute("aria-expanded","false");$("#mobileMenu").setAttribute("aria-label","Open navigation");document.body.classList.remove("sidebar-open"); }
+
 function showPage(name) {
   $$(".page-view").forEach((page) => page.classList.toggle("active", page.id === `page-${name}`));
   $$(".nav-link").forEach((link) => link.classList.toggle("active", link.dataset.page === name));
   const labels = { overview: "Overview", discover: "Discover prospects", leads: "All prospects", pipeline: "Outreach pipeline", outreach: "Email & contact outreach", career: "Tech opportunities" };
   $("#pageCrumb").textContent = labels[name] || "Overview";
-  $("#sidebar").classList.remove("open");
+  closeMobileSidebar();
   if (name === "discover") populateDiscoveryInfo();
   if (name === "leads") loadLeads();
   if (name === "pipeline") renderPipeline();
@@ -134,6 +137,9 @@ function populateFilters() {
 }
 
 async function loadLeads() {
+  const body = $("#leadsTable");
+  body.setAttribute("aria-busy","true");
+  body.innerHTML = Array.from({length:6},()=>`<tr class="lead-row-skeleton" aria-hidden="true"><td colspan="8"><span></span><span></span></td></tr>`).join("");
   const params = new URLSearchParams();
   const q = $("#searchInput").value.trim();
   const city = $("#cityFilter").value;
@@ -146,9 +152,9 @@ async function loadLeads() {
   if ($("#emailOnly").checked) params.set("email", "1");
   const outreach = $("#outreachFilter").value;
   if (outreach) params.set("outreach", outreach);
-  const data = await api("/api/leads?" + params.toString());
-  state.filtered = data.leads;
-  renderLeads();
+  try { const data = await api("/api/leads?" + params.toString()); state.filtered = data.leads; renderLeads(); }
+  catch(error){ body.innerHTML = `<tr><td colspan="8" class="table-empty">Could not load prospects. Please try again.</td></tr>`; throw error; }
+  finally { body.setAttribute("aria-busy","false"); }
 }
 
 function renderLeads() {
@@ -426,7 +432,9 @@ function bindEvents() {
   $$(".nav-link").forEach((link) => link.addEventListener("click", () => showPage(link.dataset.page)));
   $$("[data-goto]").forEach((button) => button.addEventListener("click", () => showPage(button.dataset.goto)));
   ["#topScan", "#discoveryScan", "#openCityPicker"].forEach((selector) => $(selector).addEventListener("click", openScanModal));
-  $("#mobileMenu").addEventListener("click", () => $("#sidebar").classList.toggle("open"));
+  $("#mobileMenu").addEventListener("click", () => $("#sidebar").classList.contains("open") ? closeMobileSidebar() : openMobileSidebar());
+  $("#sidebarScrim").addEventListener("click", closeMobileSidebar);
+  document.addEventListener("keydown", (event) => { if(event.key==="Escape") closeMobileSidebar(); });
   $("#selectAllCities").addEventListener("click", () => { $$("#cityGrid input").forEach((input) => input.checked = true); updateSelectedCityCount(); });
   $("#clearCities").addEventListener("click", () => { $$("#cityGrid input").forEach((input) => input.checked = false); updateSelectedCityCount(); });
   $("#cityGrid").addEventListener("change", updateSelectedCityCount);

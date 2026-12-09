@@ -302,9 +302,9 @@ async function proxyNeonAuth(req, res, endpoint) {
   const setCookies = typeof upstream.headers.getSetCookie === "function" ? upstream.headers.getSetCookie() : [];
   if (setCookies.length) {
     const rewritten = setCookies.map((value) => value
-      .replace(/;\\s*Domain=[^;]+/ig, "")
-      .replace(/;\\s*SameSite=None/ig, "; SameSite=Lax")
-      .replace(/;\\s*Path=[^;]+/ig, "; Path=/"));
+      .replace(/;\s*Domain=[^;]+/ig, "")
+      .replace(/;\s*SameSite=None/ig, "; SameSite=Lax")
+      .replace(/;\s*Path=[^;]+/ig, "; Path=/"));
     res.setHeader("Set-Cookie", rewritten);
   }
   const contentType = upstream.headers.get("content-type") || "application/json; charset=utf-8";

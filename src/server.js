@@ -5,6 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { readConfig, searchCity, deduplicate } from "./index.js";
+import { getAuthSession, getUserAccess, authenticateRequest, hasWorkspaceAccess } from "./auth.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const PUBLIC_DIR = path.join(ROOT, "public");
@@ -285,6 +286,14 @@ async function runScan(cities) {
 }
 
 async function handleApi(req, res, url) {
+  if (req.method === "GET" && url.pathname === "/api/auth/config") return sendJson(res, 200, { baseUrl: process.env.NEON_AUTH_BASE_URL || "" });
+  if (req.method === "GET" && url.pathname === "/api/auth/session") {
+    const session = await getAuthSession(req);
+    if (!session) return sendJson(res, 200, { user: null, access: null });
+    const access = await getUserAccess(session.user.id);
+    return sendJson(res, 200, { user: { id: session.user.id, name: session.user.name || "", email: session.user.email || "" }, access });
+  }
+
   if (req.method === "GET" && url.pathname === "/api/summary") {
     const leads = readLeads();
     return sendJson(res, 200, { summary: getSummary(leads), scan: scanState });
@@ -551,9 +560,36 @@ function serveStatic(req, res, url) {
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://${HOST}:${PORT}`);
   if (url.pathname.startsWith("/api/")) {
-    try { await handleApi(req, res, url); }
-    catch (error) { sendJson(res, 500, { error: error.message || "Unexpected server error." }); }
+    try {
+      const publicAuthRoute = ["/api/auth/config", "/api/auth/session"].includes(url.pathname);
+      if (!publicAuthRoute) {
+        const auth = await authenticateRequest(req);
+        if (!auth.ok) return sendJson(res, auth.status, { error: auth.error });
+        const workspace = url.pathname.startsWith("/api/career/") ? "career" : "leads";
+        const minimum = req.method === "GET" || url.pathname === "/api/export" ? "read" : "manage";
+        if (!hasWorkspaceAccess(auth.access, workspace, minimum)) return sendJson(res, 403, { error: "You do not have " + minimum + " access to the " + workspace + " workspace." });
+        req.auth = auth;
+      }
+      await handleApi(req, res, url);
+    } catch (error) {
+      console.error("[Auth/API]", error);
+      sendJson(res, 500, { error: "The request could not be completed. Check the server configuration." });
+    }
     return;
+  }
+  if (url.pathname === "/" || url.pathname === "/index.html") {
+    try {
+      const auth = await authenticateRequest(req);
+      if (!auth.ok) { res.writeHead(302, { Location: "/auth.html", "Cache-Control": "no-store" }); return res.end(); }
+      if (!hasWorkspaceAccess(auth.access, "leads", "read") && !hasWorkspaceAccess(auth.access, "career", "read")) {
+        res.writeHead(403, { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" });
+        return res.end("Your account does not have workspace access.");
+      }
+    } catch (error) {
+      console.error("[Auth/Page]", error);
+      res.writeHead(503, { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" });
+      return res.end("Authentication is temporarily unavailable. Please try again later.");
+    }
   }
   serveStatic(req, res, url);
 });

@@ -28,6 +28,8 @@ form.addEventListener("submit", async (event) => {
     const session = await readJson(sessionResponse);
     if (!sessionResponse.ok || !session.user) throw new Error(session.error || "Your sign-in could not be confirmed.");
     if (!session.access?.active) throw new Error("Your account is not yet approved for this workspace. Contact the administrator.");
+    const admin = ["owner", "administrator"].includes(session.access.role);
+    if (!admin && session.access.lead_access === "none" && session.access.career_access === "none") throw new Error("Your account has no workspace access. Contact the administrator.");
     window.location.replace("/");
   } catch (error) {
     message.textContent = error.message || "Unable to sign in right now.";

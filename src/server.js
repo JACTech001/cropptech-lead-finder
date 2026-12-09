@@ -340,6 +340,7 @@ function isWorkspaceAdministrator(auth) {
 async function handleApi(req, res, url) {
   if (req.method === "POST" && url.pathname === "/api/auth/sign-in") return proxyNeonAuth(req, res, "sign-in/email");
   if (req.method === "POST" && url.pathname === "/api/auth/sign-out") return proxyNeonAuth(req, res, "sign-out");
+  if (req.method === "POST" && url.pathname === "/api/auth/reset-password") return proxyNeonAuth(req, res, "reset-password");
   if (req.method === "GET" && url.pathname === "/api/auth/config") return sendJson(res, 200, { baseUrl: process.env.NEON_AUTH_BASE_URL || "" });
   if (req.method === "GET" && url.pathname === "/api/auth/session") {
     const session = await getAuthSession(req);
@@ -678,7 +679,7 @@ const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://${HOST}:${PORT}`);
   if (url.pathname.startsWith("/api/")) {
     try {
-      const publicAuthRoute = ["/api/auth/config", "/api/auth/session", "/api/auth/sign-in", "/api/auth/sign-out"].includes(url.pathname);
+      const publicAuthRoute = ["/api/auth/config", "/api/auth/session", "/api/auth/sign-in", "/api/auth/sign-out", "/api/auth/reset-password"].includes(url.pathname);
       if (!publicAuthRoute) {
         const auth = await authenticateRequest(req);
         if (!auth.ok) return sendJson(res, auth.status, { error: auth.error });

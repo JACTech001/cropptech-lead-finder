@@ -364,7 +364,7 @@ async function handleApi(req, res, url) {
     const role = ["lead_researcher", "career_manager", "viewer", "administrator"].includes(body.role) ? body.role : "viewer";
     const leadAccess = ["none", "read", "manage"].includes(body.lead_access) ? body.lead_access : "none";
     const careerAccess = ["none", "read", "manage"].includes(body.career_access) ? body.career_access : "none";
-    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || !name || name.length > 120) return sendJson(res, 400, { error: "Enter a valid email address and name." });
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !name || name.length > 120) return sendJson(res, 400, { error: "Enter a valid email address and name." });
     if (role === "administrator" && req.auth.access.role !== "owner") return sendJson(res, 403, { error: "Only the Owner can grant Administrator access." });
     const temporaryPassword = randomBytes(32).toString("base64url");
     const created = await callNeonAuth(req, "admin/create-user", {
@@ -389,7 +389,7 @@ async function handleApi(req, res, url) {
     return sendJson(res, 201, { user: { id: user.id, name, email, role, lead_access: leadAccess, career_access: careerAccess }, message: "User created. A password setup email has been requested." });
   }
 
-  const accessMatch = url.pathname.match(/^\\/api\\/admin\\/users\\/([^/]+)\\/access$/);
+  const accessMatch = url.pathname.match(/^\/api\/admin\/users\/([^/]+)\/access$/);
   if (accessMatch && req.method === "PATCH") {
     if (!isWorkspaceAdministrator(req.auth)) return sendJson(res, 403, { error: "Only an Owner or Administrator can change access." });
     const userId = decodeURIComponent(accessMatch[1]);

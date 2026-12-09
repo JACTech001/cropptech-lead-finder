@@ -13,14 +13,9 @@ form.addEventListener("submit", async (event) => {
   button.disabled = true;
   button.textContent = "Signing in…";
   try {
-    const configResponse = await fetch("/api/auth/config", { cache: "no-store" });
-    if (!configResponse.ok) throw new Error("Authentication is not configured for this deployment.");
-    const config = await configResponse.json();
-    if (!config.baseUrl) throw new Error("Authentication service URL is missing.");
-    const authUrl = config.baseUrl.replace(/\/$/, "") + "/sign-in/email";
-    const signInResponse = await fetch(authUrl, {
+    const signInResponse = await fetch("/api/auth/sign-in", {
       method: "POST",
-      credentials: "include",
+      credentials: "same-origin",
       headers: { "Content-Type": "application/json", "Accept": "application/json" },
       body: JSON.stringify({
         email: document.querySelector("#email").value.trim(),

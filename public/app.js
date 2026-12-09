@@ -32,7 +32,8 @@ if (manageUsersButton) {
     manageUsersButton.hidden = !["owner", "administrator"].includes(data.access?.role);
   }).catch(() => { manageUsersButton.hidden = true; });
 }
-\nconst $ = (selector) => document.querySelector(selector);
+
+const $ = (selector) => document.querySelector(selector);
 const $$ = (selector) => [...document.querySelectorAll(selector)];
 
 function escapeHtml(value) {

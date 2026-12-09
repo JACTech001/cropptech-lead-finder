@@ -357,39 +357,6 @@ async function handleApi(req, res, url) {
     return sendJson(res, 200, { users: result.rows });
   }
 
-  if (url.pathname === "/api/admin/users" && req.method === "POST") {
-    if (!isWorkspaceAdministrator(req.auth)) return sendJson(res, 403, { error: "Only an Owner or Administrator can add users." });
-    const body = await readBody(req);
-    const email = String(body.email || "").trim().toLowerCase();
-    const name = String(body.name || "").trim();
-    const role = ["lead_researcher", "career_manager", "viewer", "administrator"].includes(body.role) ? body.role : "viewer";
-    const leadAccess = ["none", "read", "manage"].includes(body.lead_access) ? body.lead_access : "none";
-    const careerAccess = ["none", "read", "manage"].includes(body.career_access) ? body.career_access : "none";
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !name || name.length > 120) return sendJson(res, 400, { error: "Enter a valid email address and name." });
-    if (role === "administrator" && req.auth.access.role !== "owner") return sendJson(res, 403, { error: "Only the Owner can grant Administrator access." });
-    const temporaryPassword = randomBytes(32).toString("base64url");
-    const created = await callNeonAuth(req, "admin/create-user", {
-      email, name, password: temporaryPassword, role: role === "administrator" ? "admin" : "user",
-      data: { emailVerified: true }
-    });
-    const user = created.user || created;
-    if (!user.id) throw new Error("The authentication service created no user ID.");
-    try {
-      await getDatabasePool().query(
-        "INSERT INTO public.app_user_access (user_id, role, lead_access, career_access, active) VALUES ($1, $2, $3, $4, true) ON CONFLICT (user_id) DO UPDATE SET role = EXCLUDED.role, lead_access = EXCLUDED.lead_access, career_access = EXCLUDED.career_access, active = true, updated_at = now()",
-        [user.id, role, leadAccess, careerAccess]
-      );
-      await callNeonAuth(req, "request-password-reset", {
-        email, redirectTo: new URL("/reset-password.html", req.headers.origin || "https://" + req.headers.host).toString()
-      });
-      await recordAudit(req.auth.session.user.id, "user_created", "admin", user.id, { email, role, lead_access: leadAccess, career_access: careerAccess });
-    } catch (error) {
-      try { await callNeonAuth(req, "admin/remove-user", { userId: user.id }); } catch {}
-      throw error;
-    }
-    return sendJson(res, 201, { user: { id: user.id, name, email, role, lead_access: leadAccess, career_access: careerAccess }, message: "User created. A password setup email has been requested." });
-  }
-
   const accessMatch = url.pathname.match(/^\/api\/admin\/users\/([^/]+)\/access$/);
   if (accessMatch && req.method === "PATCH") {
     if (!isWorkspaceAdministrator(req.auth)) return sendJson(res, 403, { error: "Only an Owner or Administrator can change access." });
@@ -404,7 +371,6 @@ async function handleApi(req, res, url) {
     if (["owner", "administrator"].includes(existing.rows[0]?.role) && req.auth.access.role !== "owner") return sendJson(res, 403, { error: "Only the Owner can modify Owner or Administrator accounts." });
     if (existing.rows[0]?.role === "owner" && role !== "owner") return sendJson(res, 400, { error: "The Owner account cannot be demoted." });
     if (userId === req.auth.session.user.id && (body.active === false || role !== req.auth.access.role)) return sendJson(res, 400, { error: "You cannot deactivate or change your own role." });
-    await callNeonAuth(req, "admin/set-role", { userId, role: ["owner", "administrator"].includes(role) ? "admin" : "user" });
     await getDatabasePool().query(
       "INSERT INTO public.app_user_access (user_id, role, lead_access, career_access, active) VALUES ($1, $2, $3, $4, $5) ON CONFLICT (user_id) DO UPDATE SET role = EXCLUDED.role, lead_access = EXCLUDED.lead_access, career_access = EXCLUDED.career_access, active = EXCLUDED.active, updated_at = now()",
       [userId, role, leadAccess, careerAccess, body.active]

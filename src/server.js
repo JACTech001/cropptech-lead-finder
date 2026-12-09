@@ -449,8 +449,9 @@ async function handleApi(req, res, url) {
 
 
   if (req.method === "GET" && url.pathname === "/api/career/data") {
-    let data = { saved: [], applications: [], profile: {} };
-    try { data = { ...data, ...JSON.parse(fs.readFileSync(CAREER_FILE, "utf8")) }; } catch {}
+    const userId = req.auth.session.user.id;
+    const result = await getDatabasePool().query("SELECT career_data FROM public.career_workspaces WHERE user_id = $1", [userId]);
+    const data = result.rows[0]?.career_data || { saved: [], applications: [], profile: {} };
     return sendJson(res, 200, data);
   }
 
@@ -461,10 +462,11 @@ async function handleApi(req, res, url) {
       applications: Array.isArray(body.applications) ? body.applications.filter((item) => item && typeof item.id === "string").slice(0, 2000) : [],
       profile: body.profile && typeof body.profile === "object" && !Array.isArray(body.profile) ? body.profile : {}
     };
-    fs.mkdirSync(DATA_DIR, { recursive: true });
-    const temp = CAREER_FILE + ".tmp";
-    fs.writeFileSync(temp, JSON.stringify(data, null, 2), "utf8");
-    fs.renameSync(temp, CAREER_FILE);
+    const userId = req.auth.session.user.id;
+    await getDatabasePool().query(
+      "INSERT INTO public.career_workspaces (user_id, career_data) VALUES ($1, $2::jsonb) ON CONFLICT (user_id) DO UPDATE SET career_data = EXCLUDED.career_data, updated_at = now()",
+      [userId, JSON.stringify(data)]
+    );
     return sendJson(res, 200, { saved: data.saved.length, applications: data.applications.length });
   }
 

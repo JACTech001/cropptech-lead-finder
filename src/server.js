@@ -666,6 +666,5 @@ export async function handler(req, res) {
     }
   }
   serveStatic(req, res, url);
-});
 
-server.liste
+}

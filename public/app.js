@@ -15,6 +15,24 @@ const state = {
   outreachLimit: 100
 };
 
+const signOutButton = document.querySelector("#signOut");
+if (signOutButton) signOutButton.addEventListener("click", async () => {
+  signOutButton.disabled = true;
+  try {
+    await fetch("/api/auth/sign-out", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: "{}" });
+  } finally {
+    window.location.replace("/auth.html");
+  }
+});
+
+const manageUsersButton = document.querySelector("#manageUsers");
+if (manageUsersButton) {
+  manageUsersButton.addEventListener("click", () => window.location.assign("/admin.html"));
+  fetch("/api/auth/session", { cache: "no-store" }).then(r => r.json()).then(data => {
+    manageUsersButton.hidden = !["owner", "administrator"].includes(data.access?.role);
+  }).catch(() => { manageUsersButton.hidden = true; });
+}
+
 const $ = (selector) => document.querySelector(selector);
 const $$ = (selector) => [...document.querySelectorAll(selector)];
 
@@ -57,6 +75,7 @@ function showPage(name) {
   if (name === "leads") loadLeads().catch((error) => toast(error.message));
   if (name === "pipeline") renderPipeline();
   if (name === "outreach") loadOutreach().catch((error) => toast("Could not load prospects: " + error.message));
+  if (name === "career" && typeof careerLoad === "function") careerLoad().catch((error) => toast(error.message));
 }
 
 function populateDiscoveryInfo() {
@@ -655,9 +674,41 @@ function bindEvents() {
 async function init() {
   bindEvents();
   try {
-    state.config = await api("/api/config");
-    await loadHome();
-    populateFilters();
+    const session = await api("/api/auth/session");
+    if (!session.user || !session.access?.active) {
+      window.location.replace("/auth.html");
+      return;
+    }
+    const admin = ["owner", "administrator"].includes(session.access.role);
+    const canLeads = admin || session.access.lead_access !== "none";
+    const canCareer = admin || session.access.career_access !== "none";
+    if (!canLeads && !canCareer) {
+      toast("Your account has no workspace access. Contact the administrator.");
+      window.location.replace("/auth.html");
+      return;
+    }
+    document.querySelectorAll('[data-page="discover"],[data-page="leads"],[data-page="pipeline"],[data-page="outreach"]').forEach(node => { node.hidden = !canLeads; });
+    const careerNav = document.querySelector('[data-page="career"]');
+    if (careerNav) careerNav.hidden = !canCareer;
+    const topScan = document.querySelector("#topScan");
+    if (topScan) topScan.hidden = !canLeads;
+    const switcher = document.querySelector(".overview-switcher");
+    if (switcher) switcher.hidden = !(canLeads && canCareer);
+    const businessPanel = document.querySelector("#overview-business");
+    const careerPanel = document.querySelector("#overview-career");
+    if (businessPanel) businessPanel.hidden = !canLeads;
+    if (careerPanel) careerPanel.hidden = !canCareer || canLeads;
+    if (!canLeads) {
+      const businessSwitch = document.querySelector('[data-overview-structure="business"]');
+      if (businessSwitch) businessSwitch.hidden = true;
+      showPage("overview");
+      await careerLoad();
+    } else {
+      state.config = await api("/api/config");
+      await loadHome();
+      populateFilters();
+      if (canCareer) await careerLoad();
+    }
     if (window.lucide) window.lucide.createIcons();
   } catch (error) {
     toast(error.message);

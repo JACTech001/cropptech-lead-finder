@@ -5,6 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { readConfig, searchCity, deduplicate } from "./index.js";
+import { getAuthSession, getUserAccess, authenticateRequest, hasWorkspaceAccess, getDatabasePool, recordAudit } from "./auth.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const PUBLIC_DIR = path.join(ROOT, "public");
@@ -284,7 +285,82 @@ async function runScan(cities) {
     : "Discovery completed. Your prospects are saved.";
 }
 
+async function proxyNeonAuth(req, res, endpoint) {
+  const base = process.env.NEON_AUTH_BASE_URL;
+  if (!base) return sendJson(res, 503, { error: "Authentication is not configured." });
+  const body = req.method === "POST" ? await readBody(req) : undefined;
+  const headers = { accept: "application/json" };
+  if (req.headers.cookie) headers.cookie = req.headers.cookie;
+  if (body !== undefined) headers["content-type"] = "application/json";
+  const upstream = await fetch(new URL(endpoint, base.endsWith("/") ? base : base + "/"), {
+    method: req.method,
+    headers,
+    body: body === undefined ? undefined : JSON.stringify(body),
+    cache: "no-store",
+    signal: AbortSignal.timeout(12000)
+  });
+  const setCookies = typeof upstream.headers.getSetCookie === "function" ? upstream.headers.getSetCookie() : [];
+  if (setCookies.length) {
+    const rewritten = setCookies.map((value) => value
+      .replace(/;\s*Domain=[^;]+/ig, "")
+      .replace(/;\s*SameSite=None/ig, "; SameSite=Lax")
+      .replace(/;\s*Path=[^;]+/ig, "; Path=/"));
+    res.setHeader("Set-Cookie", rewritten);
+  }
+  const contentType = upstream.headers.get("content-type") || "application/json; charset=utf-8";
+  const responseBody = await upstream.text();
+  res.writeHead(upstream.status, { "Content-Type": contentType, "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" });
+  res.end(responseBody || "{}");
+}
+
+function isWorkspaceAdministrator(auth) {
+  return ["owner", "administrator"].includes(auth?.access?.role) && auth?.access?.active === true;
+}
+
 async function handleApi(req, res, url) {
+  if (req.method === "POST" && url.pathname === "/api/auth/sign-in") return proxyNeonAuth(req, res, "sign-in/email");
+  if (req.method === "POST" && url.pathname === "/api/auth/sign-out") return proxyNeonAuth(req, res, "sign-out");
+  if (req.method === "POST" && url.pathname === "/api/auth/reset-password") return proxyNeonAuth(req, res, "reset-password");
+  if (req.method === "GET" && url.pathname === "/api/auth/config") return sendJson(res, 200, { baseUrl: process.env.NEON_AUTH_BASE_URL || "" });
+  if (req.method === "GET" && url.pathname === "/api/auth/session") {
+    const session = await getAuthSession(req);
+    if (!session) return sendJson(res, 200, { user: null, access: null });
+    const access = await getUserAccess(session.user.id);
+    return sendJson(res, 200, { user: { id: session.user.id, name: session.user.name || "", email: session.user.email || "" }, access });
+  }
+
+  if (url.pathname === "/api/admin/users" && req.method === "GET") {
+    if (!isWorkspaceAdministrator(req.auth)) return sendJson(res, 403, { error: "Only an Owner or Administrator can manage users." });
+    const result = await getDatabasePool().query(
+      'SELECT u.id, u.name, u.email, u."emailVerified" AS email_verified, u."createdAt" AS created_at, u.role AS auth_role, a.role, a.lead_access, a.career_access, a.active FROM neon_auth."user" u LEFT JOIN public.app_user_access a ON a.user_id = u.id ORDER BY u."createdAt" DESC LIMIT 200'
+    );
+    return sendJson(res, 200, { users: result.rows });
+  }
+
+  const accessMatch = url.pathname.match(/^\/api\/admin\/users\/([^/]+)\/access$/);
+  if (accessMatch && req.method === "PATCH") {
+    if (!isWorkspaceAdministrator(req.auth)) return sendJson(res, 403, { error: "Only an Owner or Administrator can change access." });
+    const userId = decodeURIComponent(accessMatch[1]);
+    const body = await readBody(req);
+    const role = ["owner", "administrator", "lead_researcher", "career_manager", "viewer"].includes(body.role) ? body.role : null;
+    const leadAccess = ["none", "read", "manage"].includes(body.lead_access) ? body.lead_access : null;
+    const careerAccess = ["none", "read", "manage"].includes(body.career_access) ? body.career_access : null;
+    if (!role || !leadAccess || !careerAccess || typeof body.active !== "boolean") return sendJson(res, 400, { error: "Provide a valid role, both workspace permissions, and active status." });
+    if (role === "owner" && req.auth.access.role !== "owner") return sendJson(res, 403, { error: "Only the Owner can assign Owner access." });
+    const existing = await getDatabasePool().query('SELECT a.role, u.id AS auth_user_id FROM public.app_user_access a LEFT JOIN neon_auth."user" u ON u.id::text = a.user_id WHERE a.user_id = $1', [userId]);
+    if (!existing.rows[0]?.auth_user_id) return sendJson(res, 404, { error: "That account does not exist in Neon Auth. Create it in Neon Console first." });
+    if (["owner", "administrator"].includes(existing.rows[0]?.role) && req.auth.access.role !== "owner") return sendJson(res, 403, { error: "Only the Owner can modify Owner or Administrator accounts." });
+    if (existing.rows[0]?.role === "owner" && role !== "owner") return sendJson(res, 400, { error: "The Owner account cannot be demoted." });
+    if (existing.rows[0]?.role === "owner" && body.active === false) return sendJson(res, 400, { error: "The Owner account cannot be deactivated. Transfer ownership first." });
+    if (userId === req.auth.session.user.id && (body.active === false || role !== req.auth.access.role)) return sendJson(res, 400, { error: "You cannot deactivate or change your own role." });
+    await getDatabasePool().query(
+      "INSERT INTO public.app_user_access (user_id, role, lead_access, career_access, active) VALUES ($1, $2, $3, $4, $5) ON CONFLICT (user_id) DO UPDATE SET role = EXCLUDED.role, lead_access = EXCLUDED.lead_access, career_access = EXCLUDED.career_access, active = EXCLUDED.active, updated_at = now()",
+      [userId, role, leadAccess, careerAccess, body.active]
+    );
+    await recordAudit(req.auth.session.user.id, "user_access_updated", "admin", userId, { role, lead_access: leadAccess, career_access: careerAccess, active: body.active });
+    return sendJson(res, 200, { updated: true });
+  }
+
   if (req.method === "GET" && url.pathname === "/api/summary") {
     const leads = readLeads();
     return sendJson(res, 200, { summary: getSummary(leads), scan: scanState });
@@ -321,8 +397,9 @@ async function handleApi(req, res, url) {
 
 
   if (req.method === "GET" && url.pathname === "/api/career/data") {
-    let data = { saved: [], applications: [], profile: {} };
-    try { data = { ...data, ...JSON.parse(fs.readFileSync(CAREER_FILE, "utf8")) }; } catch {}
+    const userId = req.auth.session.user.id;
+    const result = await getDatabasePool().query("SELECT career_data FROM public.career_workspaces WHERE user_id = $1", [userId]);
+    const data = result.rows[0]?.career_data || { saved: [], applications: [], profile: {} };
     return sendJson(res, 200, data);
   }
 
@@ -333,10 +410,11 @@ async function handleApi(req, res, url) {
       applications: Array.isArray(body.applications) ? body.applications.filter((item) => item && typeof item.id === "string").slice(0, 2000) : [],
       profile: body.profile && typeof body.profile === "object" && !Array.isArray(body.profile) ? body.profile : {}
     };
-    fs.mkdirSync(DATA_DIR, { recursive: true });
-    const temp = CAREER_FILE + ".tmp";
-    fs.writeFileSync(temp, JSON.stringify(data, null, 2), "utf8");
-    fs.renameSync(temp, CAREER_FILE);
+    const userId = req.auth.session.user.id;
+    await getDatabasePool().query(
+      "INSERT INTO public.career_workspaces (user_id, career_data) VALUES ($1, $2::jsonb) ON CONFLICT (user_id) DO UPDATE SET career_data = EXCLUDED.career_data, updated_at = now()",
+      [userId, JSON.stringify(data)]
+    );
     return sendJson(res, 200, { saved: data.saved.length, applications: data.applications.length });
   }
 
@@ -551,9 +629,42 @@ function serveStatic(req, res, url) {
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://${HOST}:${PORT}`);
   if (url.pathname.startsWith("/api/")) {
-    try { await handleApi(req, res, url); }
-    catch (error) { sendJson(res, 500, { error: error.message || "Unexpected server error." }); }
+    try {
+      const publicAuthRoute = ["/api/auth/config", "/api/auth/session", "/api/auth/sign-in", "/api/auth/sign-out", "/api/auth/reset-password"].includes(url.pathname);
+      if (!["GET", "HEAD", "OPTIONS"].includes(req.method)) {
+        const origin = req.headers.origin;
+        const host = req.headers.host;
+        if (origin && host && new URL(origin).host !== host) return sendJson(res, 403, { error: "Cross-origin requests are not allowed." });
+        if (!origin && req.headers["sec-fetch-site"] === "cross-site") return sendJson(res, 403, { error: "Cross-site requests are not allowed." });
+      }
+      if (!publicAuthRoute) {
+        const auth = await authenticateRequest(req);
+        if (!auth.ok) return sendJson(res, auth.status, { error: auth.error });
+        const workspace = url.pathname.startsWith("/api/career/") ? "career" : "leads";
+        const minimum = req.method === "GET" || url.pathname === "/api/export" ? "read" : "manage";
+        if (!hasWorkspaceAccess(auth.access, workspace, minimum)) return sendJson(res, 403, { error: "You do not have " + minimum + " access to the " + workspace + " workspace." });
+        req.auth = auth;
+      }
+      await handleApi(req, res, url);
+    } catch (error) {
+      console.error("[Auth/API]", error);
+      sendJson(res, 500, { error: "The request could not be completed. Check the server configuration." });
+    }
     return;
+  }
+  if (url.pathname === "/" || url.pathname === "/index.html") {
+    try {
+      const auth = await authenticateRequest(req);
+      if (!auth.ok) { res.writeHead(302, { Location: "/auth.html", "Cache-Control": "no-store" }); return res.end(); }
+      if (!hasWorkspaceAccess(auth.access, "leads", "read") && !hasWorkspaceAccess(auth.access, "career", "read")) {
+        res.writeHead(403, { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" });
+        return res.end("Your account does not have workspace access.");
+      }
+    } catch (error) {
+      console.error("[Auth/Page]", error);
+      res.writeHead(503, { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" });
+      return res.end("Authentication is temporarily unavailable. Please try again later.");
+    }
   }
   serveStatic(req, res, url);
 });

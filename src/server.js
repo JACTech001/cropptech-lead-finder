@@ -1,11 +1,12 @@
 import http from "node:http";
+import { randomBytes } from "node:crypto";
 import dns from "node:dns/promises";
 import net from "node:net";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { readConfig, searchCity, deduplicate } from "./index.js";
-import { getAuthSession, getUserAccess, authenticateRequest, hasWorkspaceAccess } from "./auth.js";
+import { getAuthSession, getUserAccess, authenticateRequest, hasWorkspaceAccess, getDatabasePool, recordAudit } from "./auth.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const PUBLIC_DIR = path.join(ROOT, "public");
@@ -313,6 +314,29 @@ async function proxyNeonAuth(req, res, endpoint) {
   res.end(responseBody || "{}");
 }
 
+async function callNeonAuth(req, endpoint, body) {
+  const base = process.env.NEON_AUTH_BASE_URL;
+  if (!base) throw new Error("Authentication is not configured.");
+  const response = await fetch(new URL(endpoint, base.endsWith("/") ? base : base + "/"), {
+    method: body === undefined ? "GET" : "POST",
+    headers: {
+      accept: "application/json",
+      ...(body === undefined ? {} : { "content-type": "application/json" }),
+      ...(req.headers.cookie ? { cookie: req.headers.cookie } : {})
+    },
+    body: body === undefined ? undefined : JSON.stringify(body),
+    cache: "no-store",
+    signal: AbortSignal.timeout(12000)
+  });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(payload.message || payload.error || "Neon Auth rejected the user-management request.");
+  return payload;
+}
+
+function isWorkspaceAdministrator(auth) {
+  return ["owner", "administrator"].includes(auth?.access?.role) && auth?.access?.active === true;
+}
+
 async function handleApi(req, res, url) {
   if (req.method === "POST" && url.pathname === "/api/auth/sign-in") return proxyNeonAuth(req, res, "sign-in/email");
   if (req.method === "POST" && url.pathname === "/api/auth/sign-out") return proxyNeonAuth(req, res, "sign-out");
@@ -322,6 +346,69 @@ async function handleApi(req, res, url) {
     if (!session) return sendJson(res, 200, { user: null, access: null });
     const access = await getUserAccess(session.user.id);
     return sendJson(res, 200, { user: { id: session.user.id, name: session.user.name || "", email: session.user.email || "" }, access });
+  }
+
+  if (url.pathname === "/api/admin/users" && req.method === "GET") {
+    if (!isWorkspaceAdministrator(req.auth)) return sendJson(res, 403, { error: "Only an Owner or Administrator can manage users." });
+    const result = await getDatabasePool().query(
+      'SELECT u.id, u.name, u.email, u."emailVerified" AS email_verified, u."createdAt" AS created_at, u.role AS auth_role, a.role, a.lead_access, a.career_access, a.active FROM neon_auth."user" u LEFT JOIN public.app_user_access a ON a.user_id = u.id ORDER BY u."createdAt" DESC LIMIT 200'
+    );
+    return sendJson(res, 200, { users: result.rows });
+  }
+
+  if (url.pathname === "/api/admin/users" && req.method === "POST") {
+    if (!isWorkspaceAdministrator(req.auth)) return sendJson(res, 403, { error: "Only an Owner or Administrator can add users." });
+    const body = await readBody(req);
+    const email = String(body.email || "").trim().toLowerCase();
+    const name = String(body.name || "").trim();
+    const role = ["lead_researcher", "career_manager", "viewer", "administrator"].includes(body.role) ? body.role : "viewer";
+    const leadAccess = ["none", "read", "manage"].includes(body.lead_access) ? body.lead_access : "none";
+    const careerAccess = ["none", "read", "manage"].includes(body.career_access) ? body.career_access : "none";
+    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || !name || name.length > 120) return sendJson(res, 400, { error: "Enter a valid email address and name." });
+    if (role === "administrator" && req.auth.access.role !== "owner") return sendJson(res, 403, { error: "Only the Owner can grant Administrator access." });
+    const temporaryPassword = randomBytes(32).toString("base64url");
+    const created = await callNeonAuth(req, "admin/create-user", {
+      email, name, password: temporaryPassword, role: role === "administrator" ? "admin" : "user",
+      data: { emailVerified: true }
+    });
+    const user = created.user || created;
+    if (!user.id) throw new Error("The authentication service created no user ID.");
+    try {
+      await getDatabasePool().query(
+        "INSERT INTO public.app_user_access (user_id, role, lead_access, career_access, active) VALUES ($1, $2, $3, $4, true) ON CONFLICT (user_id) DO UPDATE SET role = EXCLUDED.role, lead_access = EXCLUDED.lead_access, career_access = EXCLUDED.career_access, active = true, updated_at = now()",
+        [user.id, role, leadAccess, careerAccess]
+      );
+      await callNeonAuth(req, "request-password-reset", {
+        email, redirectTo: new URL("/reset-password.html", req.headers.origin || "https://" + req.headers.host).toString()
+      });
+      await recordAudit(req.auth.session.user.id, "user_created", "admin", user.id, { email, role, lead_access: leadAccess, career_access: careerAccess });
+    } catch (error) {
+      try { await callNeonAuth(req, "admin/remove-user", { userId: user.id }); } catch {}
+      throw error;
+    }
+    return sendJson(res, 201, { user: { id: user.id, name, email, role, lead_access: leadAccess, career_access: careerAccess }, message: "User created. A password setup email has been requested." });
+  }
+
+  const accessMatch = url.pathname.match(/^\\/api\\/admin\\/users\\/([^/]+)\\/access$/);
+  if (accessMatch && req.method === "PATCH") {
+    if (!isWorkspaceAdministrator(req.auth)) return sendJson(res, 403, { error: "Only an Owner or Administrator can change access." });
+    const userId = decodeURIComponent(accessMatch[1]);
+    const body = await readBody(req);
+    const role = ["owner", "administrator", "lead_researcher", "career_manager", "viewer"].includes(body.role) ? body.role : null;
+    const leadAccess = ["none", "read", "manage"].includes(body.lead_access) ? body.lead_access : null;
+    const careerAccess = ["none", "read", "manage"].includes(body.career_access) ? body.career_access : null;
+    if (!role || !leadAccess || !careerAccess || typeof body.active !== "boolean") return sendJson(res, 400, { error: "Provide a valid role, both workspace permissions, and active status." });
+    if (role === "owner" && req.auth.access.role !== "owner") return sendJson(res, 403, { error: "Only the Owner can assign Owner access." });
+    const existing = await getDatabasePool().query("SELECT role FROM public.app_user_access WHERE user_id = $1", [userId]);
+    if (existing.rows[0]?.role === "owner" && req.auth.access.role !== "owner") return sendJson(res, 403, { error: "Only the Owner can modify the Owner account." });
+    if (userId === req.auth.session.user.id && body.active === false) return sendJson(res, 400, { error: "You cannot deactivate your own account." });
+    await callNeonAuth(req, "admin/set-role", { userId, role: ["owner", "administrator"].includes(role) ? "admin" : "user" });
+    await getDatabasePool().query(
+      "INSERT INTO public.app_user_access (user_id, role, lead_access, career_access, active) VALUES ($1, $2, $3, $4, $5) ON CONFLICT (user_id) DO UPDATE SET role = EXCLUDED.role, lead_access = EXCLUDED.lead_access, career_access = EXCLUDED.career_access, active = EXCLUDED.active, updated_at = now()",
+      [userId, role, leadAccess, careerAccess, body.active]
+    );
+    await recordAudit(req.auth.session.user.id, "user_access_updated", "admin", userId, { role, lead_access: leadAccess, career_access: careerAccess, active: body.active });
+    return sendJson(res, 200, { updated: true });
   }
 
   if (req.method === "GET" && url.pathname === "/api/summary") {

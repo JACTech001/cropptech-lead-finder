@@ -401,8 +401,9 @@ async function handleApi(req, res, url) {
     if (!role || !leadAccess || !careerAccess || typeof body.active !== "boolean") return sendJson(res, 400, { error: "Provide a valid role, both workspace permissions, and active status." });
     if (role === "owner" && req.auth.access.role !== "owner") return sendJson(res, 403, { error: "Only the Owner can assign Owner access." });
     const existing = await getDatabasePool().query("SELECT role FROM public.app_user_access WHERE user_id = $1", [userId]);
-    if (existing.rows[0]?.role === "owner" && req.auth.access.role !== "owner") return sendJson(res, 403, { error: "Only the Owner can modify the Owner account." });
-    if (userId === req.auth.session.user.id && body.active === false) return sendJson(res, 400, { error: "You cannot deactivate your own account." });
+    if (["owner", "administrator"].includes(existing.rows[0]?.role) && req.auth.access.role !== "owner") return sendJson(res, 403, { error: "Only the Owner can modify Owner or Administrator accounts." });
+    if (existing.rows[0]?.role === "owner" && role !== "owner") return sendJson(res, 400, { error: "The Owner account cannot be demoted." });
+    if (userId === req.auth.session.user.id && (body.active === false || role !== req.auth.access.role)) return sendJson(res, 400, { error: "You cannot deactivate or change your own role." });
     await callNeonAuth(req, "admin/set-role", { userId, role: ["owner", "administrator"].includes(role) ? "admin" : "user" });
     await getDatabasePool().query(
       "INSERT INTO public.app_user_access (user_id, role, lead_access, career_access, active) VALUES ($1, $2, $3, $4, $5) ON CONFLICT (user_id) DO UPDATE SET role = EXCLUDED.role, lead_access = EXCLUDED.lead_access, career_access = EXCLUDED.career_access, active = EXCLUDED.active, updated_at = now()",
@@ -680,6 +681,12 @@ const server = http.createServer(async (req, res) => {
   if (url.pathname.startsWith("/api/")) {
     try {
       const publicAuthRoute = ["/api/auth/config", "/api/auth/session", "/api/auth/sign-in", "/api/auth/sign-out", "/api/auth/reset-password"].includes(url.pathname);
+      if (!["GET", "HEAD", "OPTIONS"].includes(req.method)) {
+        const origin = req.headers.origin;
+        const host = req.headers.host;
+        if (origin && host && new URL(origin).host !== host) return sendJson(res, 403, { error: "Cross-origin requests are not allowed." });
+        if (!origin && req.headers["sec-fetch-site"] === "cross-site") return sendJson(res, 403, { error: "Cross-site requests are not allowed." });
+      }
       if (!publicAuthRoute) {
         const auth = await authenticateRequest(req);
         if (!auth.ok) return sendJson(res, auth.status, { error: auth.error });

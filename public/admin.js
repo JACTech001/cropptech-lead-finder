@@ -13,11 +13,6 @@ async function init(){
   if(session.access.role!=="owner")$("#role option[value=administrator]").disabled=true;
   await loadUsers();
 }
-$("#createUser").addEventListener("submit",async e=>{
-  e.preventDefault();const b=$("#createButton"),m=$("#createMessage");b.disabled=true;m.textContent="";
-  try{await api("/api/admin/users",{method:"POST",body:JSON.stringify({name:$("#name").value.trim(),email:$("#email").value.trim(),role:$("#role").value,lead_access:$("#leadAccess").value,career_access:$("#careerAccess").value})});$("#createUser").reset();m.textContent="Account created. Password setup email requested.";await loadUsers();}
-  catch(err){m.textContent=err.message;}finally{b.disabled=false;}
-});
 $("#users").addEventListener("click",async e=>{
   const button=e.target.closest("[data-save]");if(!button)return;
   const row=button.closest("tr");button.disabled=true;

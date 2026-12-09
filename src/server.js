@@ -347,7 +347,8 @@ async function handleApi(req, res, url) {
     const careerAccess = ["none", "read", "manage"].includes(body.career_access) ? body.career_access : null;
     if (!role || !leadAccess || !careerAccess || typeof body.active !== "boolean") return sendJson(res, 400, { error: "Provide a valid role, both workspace permissions, and active status." });
     if (role === "owner" && req.auth.access.role !== "owner") return sendJson(res, 403, { error: "Only the Owner can assign Owner access." });
-    const existing = await getDatabasePool().query("SELECT role FROM public.app_user_access WHERE user_id = $1", [userId]);
+    const existing = await getDatabasePool().query('SELECT a.role, u.id AS auth_user_id FROM public.app_user_access a LEFT JOIN neon_auth."user" u ON u.id::text = a.user_id WHERE a.user_id = $1', [userId]);
+    if (!existing.rows[0]?.auth_user_id) return sendJson(res, 404, { error: "That account does not exist in Neon Auth. Create it in Neon Console first." });
     if (["owner", "administrator"].includes(existing.rows[0]?.role) && req.auth.access.role !== "owner") return sendJson(res, 403, { error: "Only the Owner can modify Owner or Administrator accounts." });
     if (existing.rows[0]?.role === "owner" && role !== "owner") return sendJson(res, 400, { error: "The Owner account cannot be demoted." });
     if (existing.rows[0]?.role === "owner" && body.active === false) return sendJson(res, 400, { error: "The Owner account cannot be deactivated. Transfer ownership first." });

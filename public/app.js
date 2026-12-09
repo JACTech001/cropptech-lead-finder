@@ -25,7 +25,14 @@ if (signOutButton) signOutButton.addEventListener("click", async () => {
   }
 });
 
-const $ = (selector) => document.querySelector(selector);
+const manageUsersButton = document.querySelector("#manageUsers");
+if (manageUsersButton) {
+  manageUsersButton.addEventListener("click", () => window.location.assign("/admin.html"));
+  fetch("/api/auth/session", { cache: "no-store" }).then(r => r.json()).then(data => {
+    manageUsersButton.hidden = !["owner", "administrator"].includes(data.access?.role);
+  }).catch(() => { manageUsersButton.hidden = true; });
+}
+\nconst $ = (selector) => document.querySelector(selector);
 const $$ = (selector) => [...document.querySelectorAll(selector)];
 
 function escapeHtml(value) {

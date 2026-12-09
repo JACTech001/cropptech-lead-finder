@@ -15,6 +15,16 @@ const state = {
   outreachLimit: 100
 };
 
+const signOutButton = document.querySelector("#signOut");
+if (signOutButton) signOutButton.addEventListener("click", async () => {
+  signOutButton.disabled = true;
+  try {
+    await fetch("/api/auth/sign-out", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: "{}" });
+  } finally {
+    window.location.replace("/auth.html");
+  }
+});
+
 const $ = (selector) => document.querySelector(selector);
 const $$ = (selector) => [...document.querySelectorAll(selector)];
 

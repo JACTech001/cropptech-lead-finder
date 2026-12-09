@@ -1,5 +1,4 @@
 import http from "node:http";
-import { randomBytes } from "node:crypto";
 import dns from "node:dns/promises";
 import net from "node:net";
 import fs from "node:fs";
@@ -314,25 +313,6 @@ async function proxyNeonAuth(req, res, endpoint) {
   res.end(responseBody || "{}");
 }
 
-async function callNeonAuth(req, endpoint, body) {
-  const base = process.env.NEON_AUTH_BASE_URL;
-  if (!base) throw new Error("Authentication is not configured.");
-  const response = await fetch(new URL(endpoint, base.endsWith("/") ? base : base + "/"), {
-    method: body === undefined ? "GET" : "POST",
-    headers: {
-      accept: "application/json",
-      ...(body === undefined ? {} : { "content-type": "application/json" }),
-      ...(req.headers.cookie ? { cookie: req.headers.cookie } : {})
-    },
-    body: body === undefined ? undefined : JSON.stringify(body),
-    cache: "no-store",
-    signal: AbortSignal.timeout(12000)
-  });
-  const payload = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(payload.message || payload.error || "Neon Auth rejected the user-management request.");
-  return payload;
-}
-
 function isWorkspaceAdministrator(auth) {
   return ["owner", "administrator"].includes(auth?.access?.role) && auth?.access?.active === true;
 }
@@ -370,6 +350,7 @@ async function handleApi(req, res, url) {
     const existing = await getDatabasePool().query("SELECT role FROM public.app_user_access WHERE user_id = $1", [userId]);
     if (["owner", "administrator"].includes(existing.rows[0]?.role) && req.auth.access.role !== "owner") return sendJson(res, 403, { error: "Only the Owner can modify Owner or Administrator accounts." });
     if (existing.rows[0]?.role === "owner" && role !== "owner") return sendJson(res, 400, { error: "The Owner account cannot be demoted." });
+    if (existing.rows[0]?.role === "owner" && body.active === false) return sendJson(res, 400, { error: "The Owner account cannot be deactivated. Transfer ownership first." });
     if (userId === req.auth.session.user.id && (body.active === false || role !== req.auth.access.role)) return sendJson(res, 400, { error: "You cannot deactivate or change your own role." });
     await getDatabasePool().query(
       "INSERT INTO public.app_user_access (user_id, role, lead_access, career_access, active) VALUES ($1, $2, $3, $4, $5) ON CONFLICT (user_id) DO UPDATE SET role = EXCLUDED.role, lead_access = EXCLUDED.lead_access, career_access = EXCLUDED.career_access, active = EXCLUDED.active, updated_at = now()",

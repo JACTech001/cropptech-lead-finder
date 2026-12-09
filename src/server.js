@@ -285,6 +285,34 @@ async function runScan(cities) {
     : "Discovery completed. Your prospects are saved.";
 }
 
+async function proxyNeonAuth(req, res, endpoint) {
+  const base = process.env.NEON_AUTH_BASE_URL;
+  if (!base) return sendJson(res, 503, { error: "Authentication is not configured." });
+  const body = req.method === "POST" ? await readBody(req) : undefined;
+  const headers = { accept: "application/json" };
+  if (req.headers.cookie) headers.cookie = req.headers.cookie;
+  if (body !== undefined) headers["content-type"] = "application/json";
+  const upstream = await fetch(new URL(endpoint, base.endsWith("/") ? base : base + "/"), {
+    method: req.method,
+    headers,
+    body: body === undefined ? undefined : JSON.stringify(body),
+    cache: "no-store",
+    signal: AbortSignal.timeout(12000)
+  });
+  const setCookies = typeof upstream.headers.getSetCookie === "function" ? upstream.headers.getSetCookie() : [];
+  if (setCookies.length) {
+    const rewritten = setCookies.map((value) => value
+      .replace(/;\\s*Domain=[^;]+/ig, "")
+      .replace(/;\\s*SameSite=None/ig, "; SameSite=Lax")
+      .replace(/;\\s*Path=[^;]+/ig, "; Path=/"));
+    res.setHeader("Set-Cookie", rewritten);
+  }
+  const contentType = upstream.headers.get("content-type") || "application/json; charset=utf-8";
+  const responseBody = await upstream.text();
+  res.writeHead(upstream.status, { "Content-Type": contentType, "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" });
+  res.end(responseBody || "{}");
+}
+
 async function handleApi(req, res, url) {
   if (req.method === "POST" && url.pathname === "/api/auth/sign-in") return proxyNeonAuth(req, res, "sign-in/email");
   if (req.method === "POST" && url.pathname === "/api/auth/sign-out") return proxyNeonAuth(req, res, "sign-out");

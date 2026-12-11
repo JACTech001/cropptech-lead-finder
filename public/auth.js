@@ -4,11 +4,65 @@ const message = document.querySelector("#message");
 const emailInput = document.querySelector("#email");
 const passwordInput = document.querySelector("#password");
 const togglePassword = document.querySelector("#togglePassword");
+const forgotPassword = document.querySelector("#forgotPassword");
+const recoveryForm = document.querySelector("#recoveryForm");
+const recoveryEmail = document.querySelector("#recoveryEmail");
+const recoveryButton = document.querySelector("#recoveryButton");
+const recoveryMessage = document.querySelector("#recoveryMessage");
+const backToSignIn = document.querySelector("#backToSignIn");
 
 function showMessage(text, kind = "error") {
   message.textContent = text;
   message.className = `message visible ${kind}`;
 }
+
+function showRecoveryMessage(text, kind = "info") {
+  recoveryMessage.textContent = text;
+  recoveryMessage.className = `message visible ${kind}`;
+}
+
+forgotPassword?.addEventListener("click", () => {
+  recoveryEmail.value = emailInput.value.trim();
+  form.hidden = true;
+  recoveryForm.hidden = false;
+  recoveryEmail.focus();
+});
+
+backToSignIn?.addEventListener("click", () => {
+  recoveryForm.hidden = true;
+  form.hidden = false;
+  message.textContent = "";
+  message.className = "message";
+  emailInput.focus();
+});
+
+recoveryForm?.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const email = recoveryEmail.value.trim();
+  if (!recoveryEmail.validity.valid || !email) {
+    recoveryEmail.focus();
+    showRecoveryMessage("Enter a valid account email address.", "error");
+    return;
+  }
+  recoveryButton.disabled = true;
+  recoveryButton.textContent = "Sending…";
+  try {
+    const response = await fetch("/api/auth/request-password-reset", {
+      method: "POST", credentials: "same-origin",
+      headers: { "Content-Type": "application/json", "Accept": "application/json" },
+      body: JSON.stringify({ email })
+    });
+    const result = await readJson(response);
+    if (!response.ok) throw new Error(result.error || "We couldn't send the password link. Please try again.");
+    showRecoveryMessage("If an account exists for that address, a password setup link has been sent. Check your inbox and spam folder.", "info");
+    recoveryForm.reset();
+  } catch (error) {
+    showRecoveryMessage(error.message || "Unable to send the password link right now.", "error");
+  } finally {
+    recoveryButton.disabled = false;
+    recoveryButton.innerHTML = 'Send password link <span aria-hidden="true">→</span>';
+  }
+});
 
 async function readJson(response) {
   const type = response.headers.get("content-type") || "";

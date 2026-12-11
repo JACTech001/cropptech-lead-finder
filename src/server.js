@@ -1,4 +1,3 @@
-import http from "node:http";
 import dns from "node:dns/promises";
 import net from "node:net";
 import fs from "node:fs";
@@ -626,7 +625,7 @@ function serveStatic(req, res, url) {
   });
 }
 
-const server = http.createServer(async (req, res) => {
+export async function handler(req, res) {
   const url = new URL(req.url, `http://${HOST}:${PORT}`);
   if (url.pathname.startsWith("/api/")) {
     try {
@@ -667,10 +666,5 @@ const server = http.createServer(async (req, res) => {
     }
   }
   serveStatic(req, res, url);
-});
 
-server.listen(PORT, HOST, () => {
-  console.log("\nCroppTech Lead Finder dashboard");
-  console.log(`Open http://localhost:${PORT} in your browser.`);
-  console.log("This dashboard is bound to your computer only (127.0.0.1).");
-});
+}

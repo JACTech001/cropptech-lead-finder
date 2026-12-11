@@ -7,7 +7,7 @@
   "scripts": {
     "start": "node src/server.js",
     "scan": "node src/index.js",
-    "check": "node --check src/index.js && node --check src/server.js && node --check src/auth.js && node --check public/app.js && node --check public/auth.js && node --check public/admin.js && node --check public/reset-password.js",
+    "check": "node --check api/index.js && node --check src/index.js && node --check src/server.js && node --check src/auth.js && node --check public/app.js && node --check public/auth.js && node --check public/admin.js && node --check public/reset-password.js",
     "test": "node --test"
   },
   "engines": {

@@ -318,6 +318,21 @@ function isWorkspaceAdministrator(auth) {
 
 async function handleApi(req, res, url) {
   if (req.method === "POST" && url.pathname === "/api/auth/sign-in") return proxyNeonAuth(req, res, "sign-in/email");
+  if (req.method === "POST" && url.pathname === "/api/auth/request-password-reset") {
+    const body = await readBody(req);
+    const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) return sendJson(res, 400, { error: "Enter a valid email address." });
+    const base = process.env.NEON_AUTH_BASE_URL;
+    if (!base) return sendJson(res, 503, { error: "Authentication is not configured." });
+    const upstream = await fetch(new URL("request-password-reset", base.endsWith("/") ? base : base + "/"), {
+      method: "POST", headers: { "content-type": "application/json", accept: "application/json" },
+      body: JSON.stringify({ email, redirectTo: "https://cropptech-lead-finder.vercel.app/reset-password.html" }),
+      cache: "no-store", signal: AbortSignal.timeout(12000)
+    });
+    const responseBody = await upstream.text();
+    if (!upstream.ok) console.error("[Auth/PasswordReset] Provider returned status", upstream.status);
+    return sendJson(res, upstream.ok ? 200 : upstream.status, upstream.ok ? { success: true } : { error: "We could not send a password link right now. Please try again later." });
+  }
   if (req.method === "POST" && url.pathname === "/api/auth/sign-out") return proxyNeonAuth(req, res, "sign-out");
   if (req.method === "POST" && url.pathname === "/api/auth/reset-password") return proxyNeonAuth(req, res, "reset-password");
   if (req.method === "GET" && url.pathname === "/api/auth/config") return sendJson(res, 200, { baseUrl: process.env.NEON_AUTH_BASE_URL || "" });
@@ -629,7 +644,7 @@ export async function handler(req, res) {
   const url = new URL(req.url, `http://${HOST}:${PORT}`);
   if (url.pathname.startsWith("/api/")) {
     try {
-      const publicAuthRoute = ["/api/auth/config", "/api/auth/session", "/api/auth/sign-in", "/api/auth/sign-out", "/api/auth/reset-password"].includes(url.pathname);
+      const publicAuthRoute = ["/api/auth/config", "/api/auth/session", "/api/auth/sign-in", "/api/auth/sign-out", "/api/auth/reset-password", "/api/auth/request-password-reset"].includes(url.pathname);
       if (!["GET", "HEAD", "OPTIONS"].includes(req.method)) {
         const origin = req.headers.origin;
         const host = req.headers.host;

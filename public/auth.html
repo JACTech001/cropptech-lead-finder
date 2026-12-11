@@ -53,8 +53,16 @@
         <form id="signInForm" novalidate>
           <div class="field"><div class="field-head"><label for="email">Email address</label></div><input id="email" name="email" type="email" autocomplete="username" placeholder="you@company.com" required maxlength="254" inputmode="email"></div>
           <div class="field"><div class="field-head"><label for="password">Password</label></div><div class="password-wrap"><input id="password" name="password" type="password" autocomplete="current-password" placeholder="Enter your password" required minlength="8"><button class="toggle-password" id="togglePassword" type="button" aria-controls="password" aria-pressed="false">Show</button></div></div>
+          <div style="display:flex;justify-content:flex-end;margin:-7px 0 16px"><button type="button" id="forgotPassword" style="border:0;background:transparent;padding:4px 0;color:#315fe8;font-size:11px;font-weight:750;cursor:pointer">Forgot password?</button></div>
           <button class="submit" id="submitButton" type="submit">Sign in <span aria-hidden="true">→</span></button>
           <p class="message" id="message" role="alert" aria-live="polite"></p>
+        </form>
+        <form id="recoveryForm" novalidate hidden style="margin-top:20px">
+          <p style="margin:0 0 12px;color:#718096;font-size:12px;line-height:1.6">Enter your account email and we’ll send a secure password setup link if the account is eligible.</p>
+          <div class="field"><div class="field-head"><label for="recoveryEmail">Account email</label></div><input id="recoveryEmail" type="email" autocomplete="email" required maxlength="254" placeholder="you@company.com"></div>
+          <button class="submit" id="recoveryButton" type="submit">Send password link <span aria-hidden="true">→</span></button>
+          <button type="button" id="backToSignIn" style="width:100%;margin-top:12px;border:0;background:transparent;color:#60718a;font-size:11px;font-weight:700;cursor:pointer">Back to sign in</button>
+          <p class="message" id="recoveryMessage" role="status" aria-live="polite"></p>
         </form>
         <div class="secure-note"><span class="secure-icon" aria-hidden="true">◈</span><span>Your sign-in is protected. Workspace access is checked securely after authentication.</span></div>
         <p class="bottom-note">Need an account or password assistance?<br><strong>Contact your workspace administrator.</strong><br>Public registration is disabled.</p>

@@ -690,6 +690,8 @@ async function init() {
     document.querySelectorAll('[data-page="discover"],[data-page="leads"],[data-page="pipeline"],[data-page="outreach"]').forEach(node => { node.hidden = !canLeads; });
     const careerNav = document.querySelector('[data-page="career"]');
     if (careerNav) careerNav.hidden = !canCareer;
+    const careerNavLabel = document.querySelector(".nav-divider-label");
+    if (careerNavLabel) careerNavLabel.hidden = !canCareer;
     const topScan = document.querySelector("#topScan");
     if (topScan) topScan.hidden = !canLeads;
     const switcher = document.querySelector(".overview-switcher");

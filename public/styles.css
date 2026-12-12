@@ -1,3 +1,6 @@
+/* Keep the HTML hidden attribute authoritative over component display rules. */
+[hidden] { display: none !important; }
+
 /* Prospecting command centre — clean light interface */
 :root{
   --ink:#172235;--muted:#68758a;--line:#e3e8ef;--soft:#f4f6f9;--white:#fff;

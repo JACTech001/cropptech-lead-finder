@@ -1,4 +1,5 @@
 import dns from "node:dns/promises";
+import { randomBytes } from "node:crypto";
 import net from "node:net";
 import fs from "node:fs";
 import path from "node:path";
@@ -344,6 +345,63 @@ async function handleApi(req, res, url) {
     if (!session) return sendJson(res, 200, { user: null, access: null });
     const access = await getUserAccess(session.user.id);
     return sendJson(res, 200, { user: { id: session.user.id, name: session.user.name || "", email: session.user.email || "" }, access });
+  }
+
+  if (url.pathname === "/api/admin/users" && req.method === "POST") {
+    if (req.auth?.access?.role !== "owner" || req.auth?.access?.active !== true) return sendJson(res, 403, { error: "Only the Owner can create accounts." });
+    const body = await readBody(req);
+    const name = typeof body.name === "string" ? body.name.trim() : "";
+    const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+    const role = ["administrator", "lead_researcher", "career_manager", "viewer"].includes(body.role) ? body.role : "viewer";
+    const leadAccess = ["none", "read", "manage"].includes(body.lead_access) ? body.lead_access : "none";
+    const careerAccess = ["none", "read", "manage"].includes(body.career_access) ? body.career_access : "none";
+    if (!name || name.length > 255 || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || email.length > 254) return sendJson(res, 400, { error: "Enter a valid name and email address." });
+    if (leadAccess === "none" && careerAccess === "none") return sendJson(res, 400, { error: "Give the new user access to at least one workspace." });
+    const base = process.env.NEON_AUTH_BASE_URL;
+    if (!base || !req.headers.cookie) return sendJson(res, 503, { error: "Authentication is not configured for account creation." });
+    const authUrl = (endpoint) => new URL(endpoint, base.endsWith("/") ? base : base + "/");
+    const headers = { "content-type": "application/json", accept: "application/json", cookie: req.headers.cookie, origin: "https://cropptech-lead-finder.vercel.app", referer: "https://cropptech-lead-finder.vercel.app/admin.html" };
+    const created = await fetch(authUrl("admin/create-user"), {
+      method: "POST", headers,
+      body: JSON.stringify({ name, email, password: randomBytes(36).toString("base64url"), role: "user", data: { emailVerified: true } }),
+      cache: "no-store", signal: AbortSignal.timeout(15000)
+    });
+    const createdText = await created.text();
+    let createdData = {};
+    try { createdData = JSON.parse(createdText); } catch {}
+    if (!created.ok) {
+      console.error("[Admin/CreateUser] Neon Auth returned status", created.status);
+      return sendJson(res, created.status === 401 || created.status === 403 ? 403 : created.status === 422 ? 409 : 502, { error: created.status === 422 ? "An account with that email may already exist." : "Neon Auth could not create this account. Check the email and try again." });
+    }
+    const userId = createdData?.user?.id || createdData?.id;
+    if (!userId) return sendJson(res, 502, { error: "The account was created but Neon Auth did not return a user ID. Contact support before retrying." });
+    try {
+      await getDatabasePool().query(
+        "INSERT INTO public.app_user_access (user_id, role, lead_access, career_access, active) VALUES ($1, $2, $3, $4, true) ON CONFLICT (user_id) DO UPDATE SET role = EXCLUDED.role, lead_access = EXCLUDED.lead_access, career_access = EXCLUDED.career_access, active = true, updated_at = now()",
+        [userId, role, leadAccess, careerAccess]
+      );
+      if (careerAccess !== "none") await getDatabasePool().query(
+        "INSERT INTO public.career_workspaces (user_id, career_data) VALUES ($1, $2::jsonb) ON CONFLICT (user_id) DO NOTHING",
+        [userId, JSON.stringify({ saved: [], applications: [], profile: {} })]
+      );
+      await recordAudit(req.auth.session.user.id, "user_created", "admin", userId, { role, lead_access: leadAccess, career_access: careerAccess });
+    } catch (error) {
+      console.error("[Admin/CreateUser] Access provisioning failed after auth user creation:", error);
+      return sendJson(res, 500, { error: "The login account was created, but workspace access could not be saved. Refresh the account list and retry access assignment." });
+    }
+    let setupEmailSent = false;
+    try {
+      const reset = await fetch(authUrl("request-password-reset"), {
+        method: "POST", headers: { "content-type": "application/json", accept: "application/json", origin: "https://cropptech-lead-finder.vercel.app", referer: "https://cropptech-lead-finder.vercel.app/" },
+        body: JSON.stringify({ email, redirectTo: "https://cropptech-lead-finder.vercel.app/reset-password.html" }),
+        cache: "no-store", signal: AbortSignal.timeout(12000)
+      });
+      setupEmailSent = reset.ok;
+      if (!reset.ok) console.error("[Admin/CreateUser] Password setup email returned status", reset.status);
+    } catch (error) {
+      console.error("[Admin/CreateUser] Password setup email failed:", error.message);
+    }
+    return sendJson(res, 201, { created: true, setup_email_sent: setupEmailSent, message: setupEmailSent ? "Account created. A password setup link has been emailed to the user." : "Account created, but the password setup email could not be sent. Use Forgot password to send a new link." });
   }
 
   if (url.pathname === "/api/admin/users" && req.method === "GET") {

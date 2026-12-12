@@ -355,7 +355,7 @@ async function handleApi(req, res, url) {
     const role = ["administrator", "lead_researcher", "career_manager", "viewer"].includes(body.role) ? body.role : "viewer";
     const leadAccess = ["none", "read", "manage"].includes(body.lead_access) ? body.lead_access : "none";
     const careerAccess = ["none", "read", "manage"].includes(body.career_access) ? body.career_access : "none";
-    if (!name || name.length > 255 || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || email.length > 254) return sendJson(res, 400, { error: "Enter a valid name and email address." });
+    if (!name || name.length > 255 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) return sendJson(res, 400, { error: "Enter a valid name and email address." });
     if (leadAccess === "none" && careerAccess === "none") return sendJson(res, 400, { error: "Give the new user access to at least one workspace." });
     const base = process.env.NEON_AUTH_BASE_URL;
     if (!base || !req.headers.cookie) return sendJson(res, 503, { error: "Authentication is not configured for account creation." });

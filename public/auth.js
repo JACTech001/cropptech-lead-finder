@@ -10,6 +10,95 @@ const recoveryEmail = document.querySelector("#recoveryEmail");
 const recoveryButton = document.querySelector("#recoveryButton");
 const recoveryMessage = document.querySelector("#recoveryMessage");
 const backToSignIn = document.querySelector("#backToSignIn");
+const verificationForm = document.querySelector("#verificationForm");
+const verificationEmail = document.querySelector("#verificationEmail");
+const verificationCode = document.querySelector("#verificationCode");
+const verifyButton = document.querySelector("#verifyButton");
+const resendVerification = document.querySelector("#resendVerification");
+const backFromVerification = document.querySelector("#backFromVerification");
+const verificationMessage = document.querySelector("#verificationMessage");
+
+function showVerificationMessage(text, kind = "info") {
+  verificationMessage.textContent = text;
+  verificationMessage.className = `message visible ${kind}`;
+}
+
+async function sendVerificationCode(email) {
+  const response = await fetch("/api/auth/send-verification-otp", {
+    method: "POST", credentials: "same-origin",
+    headers: { "Content-Type": "application/json", "Accept": "application/json" },
+    body: JSON.stringify({ email, type: "email-verification" })
+  });
+  const result = await readJson(response);
+  if (!response.ok) throw new Error(result.message || result.error || "We couldn't send a verification code. Please try again.");
+  return result;
+}
+
+async function openVerification(email) {
+  form.hidden = true;
+  recoveryForm.hidden = true;
+  verificationForm.hidden = false;
+  verificationEmail.value = email;
+  verificationCode.value = "";
+  try {
+    await sendVerificationCode(email);
+    showVerificationMessage("A verification code has been sent. Check your inbox and spam folder.", "info");
+  } catch (error) {
+    showVerificationMessage(error.message || "Unable to send a verification code.", "error");
+  }
+  verificationCode.focus();
+}
+
+backFromVerification?.addEventListener("click", () => {
+  verificationForm.hidden = true;
+  form.hidden = false;
+  verificationMessage.textContent = "";
+  verificationMessage.className = "message";
+  emailInput.focus();
+});
+
+resendVerification?.addEventListener("click", async () => {
+  resendVerification.disabled = true;
+  try {
+    await sendVerificationCode(verificationEmail.value.trim());
+    showVerificationMessage("A new verification code has been sent. Check your inbox and spam folder.", "info");
+  } catch (error) {
+    showVerificationMessage(error.message || "Unable to resend the code.", "error");
+  } finally {
+    resendVerification.disabled = false;
+  }
+});
+
+verificationForm?.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const email = verificationEmail.value.trim();
+  const otp = verificationCode.value.trim();
+  if (!/^[0-9]{6,8}$/.test(otp)) {
+    showVerificationMessage("Enter the verification code from your email.", "error");
+    verificationCode.focus();
+    return;
+  }
+  verifyButton.disabled = true;
+  verifyButton.textContent = "Verifying…";
+  try {
+    const response = await fetch("/api/auth/verify-email-otp", {
+      method: "POST", credentials: "same-origin",
+      headers: { "Content-Type": "application/json", "Accept": "application/json" },
+      body: JSON.stringify({ email, otp })
+    });
+    const result = await readJson(response);
+    if (!response.ok) throw new Error(result.message || result.error || "That code could not be verified. Request a new code and try again.");
+    showVerificationMessage("Email verified. Sign in with your email and password to continue.", "info");
+    verificationForm.hidden = true;
+    form.hidden = false;
+    passwordInput.focus();
+  } catch (error) {
+    showVerificationMessage(error.message || "Unable to verify this email.", "error");
+  } finally {
+    verifyButton.disabled = false;
+    verifyButton.innerHTML = 'Verify email <span aria-hidden="true">→</span>';
+  }
+});
 
 function showMessage(text, kind = "error") {
   message.textContent = text;
@@ -115,6 +204,11 @@ form.addEventListener("submit", async (event) => {
     const result = await readJson(signInResponse);
     if (!signInResponse.ok) {
       const reason = result.message || result.error;
+      const verificationRequired = /email.?not.?verified|verification.?required|verify.?email/i.test(String(reason || result.code || ""));
+      if (verificationRequired) {
+        await openVerification(email);
+        throw new Error("Verify your email address to finish signing in.");
+      }
       if (signInResponse.status === 401 || signInResponse.status === 400) {
         throw new Error("Those sign-in details could not be verified. Check your email and password, then try again.");
       }
@@ -138,7 +232,8 @@ form.addEventListener("submit", async (event) => {
     }
     window.location.replace("/");
   } catch (error) {
-    showMessage(error.message || "Unable to sign in right now.");
+    if (!verificationForm.hidden && /Verify your email address/.test(error.message || "")) showVerificationMessage(error.message, "info");
+    else showMessage(error.message || "Unable to sign in right now.");
     button.disabled = false;
     button.textContent = "Sign in →";
   }

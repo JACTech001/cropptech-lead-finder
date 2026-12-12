@@ -679,9 +679,9 @@ async function init() {
       window.location.replace("/auth.html");
       return;
     }
-    const admin = ["owner", "administrator"].includes(session.access.role);
-    const canLeads = admin || session.access.lead_access !== "none";
-    const canCareer = admin || session.access.career_access !== "none";
+    const isOwner = session.access.role === "owner";
+    const canLeads = isOwner || session.access.lead_access !== "none";
+    const canCareer = isOwner || session.access.career_access !== "none";
     if (!canLeads && !canCareer) {
       toast("Your account has no workspace access. Contact the administrator.");
       window.location.replace("/auth.html");

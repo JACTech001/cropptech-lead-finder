@@ -88,9 +88,9 @@ verificationForm?.addEventListener("submit", async (event) => {
     });
     const result = await readJson(response);
     if (!response.ok) throw new Error(result.message || result.error || "That code could not be verified. Request a new code and try again.");
-    showVerificationMessage("Email verified. Sign in with your email and password to continue.", "info");
     verificationForm.hidden = true;
     form.hidden = false;
+    showMessage("Email verified. Sign in with your email and password to continue.", "info");
     passwordInput.focus();
   } catch (error) {
     showVerificationMessage(error.message || "Unable to verify this email.", "error");

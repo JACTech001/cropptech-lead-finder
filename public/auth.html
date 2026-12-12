@@ -57,6 +57,15 @@
           <button class="submit" id="submitButton" type="submit">Sign in <span aria-hidden="true">→</span></button>
           <p class="message" id="message" role="alert" aria-live="polite"></p>
         </form>
+        <form id="verificationForm" novalidate hidden style="margin-top:20px">
+          <p style="margin:0 0 12px;color:#718096;font-size:12px;line-height:1.6">Your email address needs verification. Enter the one-time code sent to your inbox.</p>
+          <div class="field"><div class="field-head"><label for="verificationEmail">Account email</label></div><input id="verificationEmail" type="email" autocomplete="email" required maxlength="254" readonly></div>
+          <div class="field"><div class="field-head"><label for="verificationCode">Verification code</label></div><input id="verificationCode" type="text" inputmode="numeric" autocomplete="one-time-code" placeholder="Enter your code" required maxlength="8" pattern="[0-9]{6,8}"></div>
+          <button class="submit" id="verifyButton" type="submit">Verify email <span aria-hidden="true">→</span></button>
+          <button type="button" id="resendVerification" style="width:100%;margin-top:12px;border:0;background:transparent;color:#315fe8;font-size:11px;font-weight:750;cursor:pointer">Resend verification code</button>
+          <button type="button" id="backFromVerification" style="width:100%;margin-top:10px;border:0;background:transparent;color:#60718a;font-size:11px;font-weight:700;cursor:pointer">Back to sign in</button>
+          <p class="message" id="verificationMessage" role="status" aria-live="polite"></p>
+        </form>
         <form id="recoveryForm" novalidate hidden style="margin-top:20px">
           <p style="margin:0 0 12px;color:#718096;font-size:12px;line-height:1.6">Enter your account email and we’ll send a secure password setup link if the account is eligible.</p>
           <div class="field"><div class="field-head"><label for="recoveryEmail">Account email</label></div><input id="recoveryEmail" type="email" autocomplete="email" required maxlength="254" placeholder="you@company.com"></div>

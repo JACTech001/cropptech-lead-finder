@@ -349,7 +349,7 @@ async function handleApi(req, res, url) {
   if (url.pathname === "/api/admin/users" && req.method === "GET") {
     if (!isWorkspaceAdministrator(req.auth)) return sendJson(res, 403, { error: "Only an Owner or Administrator can manage users." });
     const result = await getDatabasePool().query(
-      'SELECT u.id, u.name, u.email, u."emailVerified" AS email_verified, u."createdAt" AS created_at, u.role AS auth_role, a.role, a.lead_access, a.career_access, a.active FROM neon_auth."user" u LEFT JOIN public.app_user_access a ON a.user_id = u.id ORDER BY u."createdAt" DESC LIMIT 200'
+      'SELECT u.id, u.name, u.email, u."emailVerified" AS email_verified, u."createdAt" AS created_at, u.role AS auth_role, a.role, a.lead_access, a.career_access, a.active FROM neon_auth."user" u LEFT JOIN public.app_user_access a ON a.user_id = u.id::text ORDER BY u."createdAt" DESC LIMIT 200'
     );
     return sendJson(res, 200, { users: result.rows });
   }

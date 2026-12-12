@@ -715,9 +715,10 @@ export async function handler(req, res) {
       if (!publicAuthRoute) {
         const auth = await authenticateRequest(req);
         if (!auth.ok) return sendJson(res, auth.status, { error: auth.error });
+        const isAdminRoute = url.pathname.startsWith("/api/admin/");
         const workspace = url.pathname.startsWith("/api/career/") ? "career" : "leads";
         const minimum = req.method === "GET" || url.pathname === "/api/export" ? "read" : "manage";
-        if (!hasWorkspaceAccess(auth.access, workspace, minimum)) return sendJson(res, 403, { error: "You do not have " + minimum + " access to the " + workspace + " workspace." });
+        if (!isAdminRoute && !hasWorkspaceAccess(auth.access, workspace, minimum)) return sendJson(res, 403, { error: "You do not have " + minimum + " access to the " + workspace + " workspace." });
         req.auth = auth;
       }
       await handleApi(req, res, url);

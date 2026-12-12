@@ -50,7 +50,7 @@ export async function authenticateRequest(req) {
 
 export function hasWorkspaceAccess(access, workspace, minimum = "read") {
   if (!access) return false;
-  if (["owner", "administrator"].includes(access.role)) return true;
+  if (access.role === "owner") return true;
   const level = workspace === "leads" ? access.lead_access : access.career_access;
   const ranks = { none: 0, read: 1, manage: 2 };
   return (ranks[level] ?? 0) >= (ranks[minimum] ?? 1);

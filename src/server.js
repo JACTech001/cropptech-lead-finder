@@ -319,6 +319,8 @@ function isWorkspaceAdministrator(auth) {
 
 async function handleApi(req, res, url) {
   if (req.method === "POST" && url.pathname === "/api/auth/sign-in") return proxyNeonAuth(req, res, "sign-in/email");
+  if (req.method === "POST" && url.pathname === "/api/auth/send-verification-otp") return proxyNeonAuth(req, res, "email-otp/send-verification-otp");
+  if (req.method === "POST" && url.pathname === "/api/auth/verify-email-otp") return proxyNeonAuth(req, res, "email-otp/verify-email");
   if (req.method === "POST" && url.pathname === "/api/auth/request-password-reset") {
     const body = await readBody(req);
     const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
@@ -645,7 +647,7 @@ export async function handler(req, res) {
   const url = new URL(req.url, `http://${HOST}:${PORT}`);
   if (url.pathname.startsWith("/api/")) {
     try {
-      const publicAuthRoute = ["/api/auth/config", "/api/auth/session", "/api/auth/sign-in", "/api/auth/sign-out", "/api/auth/reset-password", "/api/auth/request-password-reset"].includes(url.pathname);
+      const publicAuthRoute = ["/api/auth/config", "/api/auth/session", "/api/auth/sign-in", "/api/auth/sign-out", "/api/auth/reset-password", "/api/auth/request-password-reset", "/api/auth/send-verification-otp", "/api/auth/verify-email-otp"].includes(url.pathname);
       if (!["GET", "HEAD", "OPTIONS"].includes(req.method)) {
         const origin = req.headers.origin;
         const host = req.headers.host;

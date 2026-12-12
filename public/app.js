@@ -27,10 +27,8 @@ if (signOutButton) signOutButton.addEventListener("click", async () => {
 
 const manageUsersButton = document.querySelector("#manageUsers");
 if (manageUsersButton) {
+  manageUsersButton.hidden = true;
   manageUsersButton.addEventListener("click", () => window.location.assign("/admin.html"));
-  fetch("/api/auth/session", { cache: "no-store" }).then(r => r.json()).then(data => {
-    manageUsersButton.hidden = !["owner", "administrator"].includes(data.access?.role);
-  }).catch(() => { manageUsersButton.hidden = true; });
 }
 
 const $ = (selector) => document.querySelector(selector);
@@ -680,8 +678,10 @@ async function init() {
       return;
     }
     const isOwner = session.access.role === "owner";
-    const canLeads = isOwner || session.access.lead_access !== "none";
-    const canCareer = isOwner || session.access.career_access !== "none";
+    const canManageUsers = ["owner", "administrator"].includes(session.access.role);
+    const canLeads = isOwner || ["read", "manage"].includes(session.access.lead_access);
+    const canCareer = isOwner || ["read", "manage"].includes(session.access.career_access);
+    if (manageUsersButton) manageUsersButton.hidden = !canManageUsers;
     if (!canLeads && !canCareer) {
       toast("Your account has no workspace access. Contact the administrator.");
       window.location.replace("/auth.html");

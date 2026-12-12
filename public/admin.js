@@ -12,7 +12,7 @@ async function init(){
   const session=await api("/api/auth/session");
   if(!session.user||!["owner","administrator"].includes(session.access?.role)){location.replace("/");return;}
   current=session;
-  if(session.access.role!=="owner")$("#role option[value=administrator]").disabled=true;
+  if(session.access.role!=="owner") createForm.closest(".panel").hidden=true;
   await loadUsers();
 }
 $("#users").addEventListener("click",async e=>{

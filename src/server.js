@@ -288,7 +288,8 @@ async function proxyNeonAuth(req, res, endpoint) {
   const base = process.env.NEON_AUTH_BASE_URL;
   if (!base) return sendJson(res, 503, { error: "Authentication is not configured." });
   const body = req.method === "POST" ? await readBody(req) : undefined;
-  const headers = { accept: "application/json" };
+  const trustedOrigin = "https://cropptech-lead-finder.vercel.app";
+  const headers = { accept: "application/json", origin: trustedOrigin, referer: trustedOrigin + "/" };
   if (req.headers.cookie) headers.cookie = req.headers.cookie;
   if (body !== undefined) headers["content-type"] = "application/json";
   const upstream = await fetch(new URL(endpoint, base.endsWith("/") ? base : base + "/"), {
@@ -325,7 +326,7 @@ async function handleApi(req, res, url) {
     const base = process.env.NEON_AUTH_BASE_URL;
     if (!base) return sendJson(res, 503, { error: "Authentication is not configured." });
     const upstream = await fetch(new URL("request-password-reset", base.endsWith("/") ? base : base + "/"), {
-      method: "POST", headers: { "content-type": "application/json", accept: "application/json" },
+      method: "POST", headers: { "content-type": "application/json", accept: "application/json", origin: "https://cropptech-lead-finder.vercel.app", referer: "https://cropptech-lead-finder.vercel.app/" },
       body: JSON.stringify({ email, redirectTo: "https://cropptech-lead-finder.vercel.app/reset-password.html" }),
       cache: "no-store", signal: AbortSignal.timeout(12000)
     });

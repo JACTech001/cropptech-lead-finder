@@ -12,8 +12,8 @@ const PUBLIC_DIR = path.join(ROOT, "public");
 const DATA_DIR = path.join(ROOT, "data");
 const DATA_FILE = path.join(DATA_DIR, "leads.json");
 const CAREER_FILE = path.join(DATA_DIR, "career.json");
-const CAREER_FEED_CACHE_FILE = path.join(DATA_DIR, "career-feed-cache.json");
-let careerFeedCache = (() => { try { return JSON.parse(fs.readFileSync(CAREER_FEED_CACHE_FILE, "utf8")); } catch { return { at: 0, items: [], errors: [] }; } })();
+const CAREER_FEED_CACHE_KEY = "public-opportunities";
+let careerFeedCache = { at: 0, items: [], errors: [] };
 const PORT = Number(process.env.PORT || 4173);
 const HOST = "127.0.0.1";
 
@@ -486,9 +486,14 @@ async function handleApi(req, res, url) {
 
   if (req.method === "GET" && url.pathname === "/api/career/data") {
     const userId = req.auth.session.user.id;
-    const result = await getDatabasePool().query("SELECT career_data FROM public.career_workspaces WHERE user_id = $1", [userId]);
-    const data = result.rows[0]?.career_data || { saved: [], applications: [], profile: {} };
-    return sendJson(res, 200, data);
+    const result = await getDatabasePool().query(
+      "INSERT INTO public.career_workspaces (user_id, career_data) VALUES ($1, $2::jsonb) ON CONFLICT (user_id) DO NOTHING RETURNING career_data",
+      [userId, JSON.stringify({ saved: [], applications: [], profile: {} })]
+    );
+    const data = result.rows[0]?.career_data;
+    if (data) return sendJson(res, 200, data);
+    const existing = await getDatabasePool().query("SELECT career_data FROM public.career_workspaces WHERE user_id = $1 LIMIT 1", [userId]);
+    return sendJson(res, 200, existing.rows[0]?.career_data || { saved: [], applications: [], profile: {} });
   }
 
   if (req.method === "POST" && url.pathname === "/api/career/data") {
@@ -508,7 +513,12 @@ async function handleApi(req, res, url) {
 
   if (req.method === "GET" && url.pathname === "/api/career/opportunities") {
     const forceRefresh = url.searchParams.get("refresh") === "1";
-    const cacheExpired = Date.now() - careerFeedCache.at > 12 * 60 * 60 * 1000;
+    const cached = await getDatabasePool().query(
+      "SELECT payload FROM public.career_feed_cache WHERE cache_key = $1 LIMIT 1",
+      [CAREER_FEED_CACHE_KEY]
+    );
+    if (cached.rows[0]?.payload) careerFeedCache = cached.rows[0].payload;
+    const cacheExpired = !careerFeedCache.at || Date.now() - careerFeedCache.at > 12 * 60 * 60 * 1000;
     let refreshErrors = null;
     if (forceRefresh || cacheExpired) {
       const feeds = [
@@ -550,9 +560,10 @@ async function handleApi(req, res, url) {
       if (successfulSources > 0) {
         const unique = new Map(items.map((item) => [item.url, item]));
         careerFeedCache = { at: Date.now(), items: [...unique.values()].slice(0, 250), errors };
-        fs.mkdirSync(DATA_DIR, { recursive: true });
-        fs.writeFileSync(CAREER_FEED_CACHE_FILE + ".tmp", JSON.stringify(careerFeedCache), "utf8");
-        fs.renameSync(CAREER_FEED_CACHE_FILE + ".tmp", CAREER_FEED_CACHE_FILE);
+        await getDatabasePool().query(
+          "INSERT INTO public.career_feed_cache (cache_key, payload) VALUES ($1, $2::jsonb) ON CONFLICT (cache_key) DO UPDATE SET payload = EXCLUDED.payload, updated_at = now()",
+          [CAREER_FEED_CACHE_KEY, JSON.stringify(careerFeedCache)]
+        );
       }
     }
     return sendJson(res, 200, {

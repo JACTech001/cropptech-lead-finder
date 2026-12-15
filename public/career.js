@@ -237,7 +237,7 @@ document.addEventListener("submit", async (event) => {
   if (event.target.id !== "careerProfileForm") return;
   event.preventDefault();
   careerSaveProfileForm();
-  try { await careerPersist(); careerRenderJobs(); alert("Professional profile saved on this computer."); }
+  try { await careerPersist(); careerRenderJobs(); alert("Professional profile saved to your Career workspace."); }
   catch(error) { alert(error.message); }
 });
 

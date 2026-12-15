@@ -546,3 +546,26 @@ input,select,textarea{accent-color:#315fe8}
 .lead-row-skeleton span:nth-child(2){width:55%;margin-top:8px}
 @media(max-width:720px){.career-selection-toolbar{align-items:flex-start;flex-direction:column}.career-selection-toolbar>div{width:100%;flex-wrap:wrap}.career-selection-toolbar>div button{flex:1}}
 .career-application{position:relative;padding-left:42px!important}.career-application-select{position:absolute;left:15px;top:18px;width:16px;height:16px;accent-color:#315fe8}
+/* Career CV library and AI application writer */
+.career-ai-card{max-width:900px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:20px;margin:14px 0;color:#26364d}
+.career-ai-card-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:16px}
+.career-ai-card-heading h3{font-size:17px;margin:3px 0 6px;color:#24354d}
+.career-ai-card-heading p:not(.eyebrow){font-size:11px;line-height:1.6;color:#77869a;margin:0;max-width:650px}
+.career-ai-icon{display:grid;place-items:center;width:42px;height:42px;border-radius:10px;background:#fff0f0;color:#a40000;flex:none}
+.career-cv-upload{display:flex;align-items:center;gap:14px;padding:14px;border:1px dashed #cbd5e1;border-radius:9px;background:#f8fafc}
+.career-upload-control{display:inline-flex;align-items:center;gap:8px;padding:10px 13px;border-radius:7px;background:#a40000;color:#fff;font-size:11px;font-weight:700;cursor:pointer}
+.career-upload-control input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.career-cv-upload>div{display:grid;gap:4px;min-width:0}
+.career-cv-upload strong{font-size:11px;overflow-wrap:anywhere}
+.career-cv-upload small{font-size:10px;color:#8491a2}
+.career-writer-fields{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.career-writer-fields label,.career-draft-label{display:grid;gap:6px;font-size:10px;font-weight:750;color:#536178}
+.career-writer-fields input,.career-writer-fields select,.career-writer-fields textarea,.career-writer-card>textarea{width:100%;border:1px solid #dce3ec;border-radius:7px;padding:10px;font:inherit;font-size:11px;color:#34445a;background:#fff}
+.career-writer-wide{grid-column:1/-1}
+.career-writer-actions{display:flex;align-items:center;flex-wrap:wrap;gap:9px;margin:13px 0}
+.career-writer-actions span{font-size:10px;color:#7a8798}
+.career-writer-actions span.is-error{color:#a40000}
+.career-draft-label{margin:12px 0 7px}
+.career-writer-card>textarea{font-family:inherit;line-height:1.6;resize:vertical}
+.career-ai-job{border:1px solid #e2b5b5!important;background:#fff!important;color:#a40000!important}
+@media(max-width:720px){.career-ai-card{padding:14px}.career-writer-fields{grid-template-columns:1fr}.career-writer-wide{grid-column:1}.career-cv-upload{align-items:flex-start;flex-direction:column}.career-writer-actions{align-items:stretch}.career-writer-actions button{flex:1}}

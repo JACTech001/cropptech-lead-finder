@@ -228,7 +228,27 @@
           <form id="careerManualForm" class="career-manual-form" hidden><label>Opportunity title<input name="title" required placeholder="e.g. Junior Frontend Developer"></label><label>Company / client<input name="company" placeholder="Company or client name"></label><label>Source link<input name="url" type="url" placeholder="https://"></label><label>Deadline<input name="deadline" type="date"></label><label>Opportunity type<select name="kind"><option>Job</option><option>Freelance</option><option>Internship</option><option>Contract</option></select></label><label>Notes<textarea name="notes" rows="2" placeholder="Budget, requirements, follow-up details…"></textarea></label><div><button class="button button-red" type="submit">Save opportunity</button><button class="button button-outline" type="button" id="cancelCareerManual">Cancel</button></div></form><div class="career-selection-toolbar"><label><input type="checkbox" id="careerSelectAllApplications"> Select all applications</label><span id="careerApplicationSelectionCount">0 selected</span><div><select id="careerApplicationExportScope" aria-label="Application export scope"><option value="all">All applications</option><option value="selected">Selected applications</option></select><select id="careerApplicationExportFormat" aria-label="Application download format"><option value="csv">CSV</option><option value="json">JSON</option><option value="pdf">PDF</option></select><button class="button button-outline button-small" id="careerExportApplications" type="button">Download</button><button class="text-button" id="careerClearApplicationSelection" type="button">Clear</button></div></div><div class="career-stage-summary" id="careerStageSummary"></div><div class="career-application-list" id="careerApplicationList"></div>
         </div>
         <div class="career-panel" id="career-profile">
-          <div class="career-toolbar"><div><h2>Professional profile</h2><p>Keep your skills and experience in one place for reviewing opportunities.</p></div></div>
+          <div class="career-toolbar"><div><h2>Professional profile & application writer</h2><p>Upload your real CV once, then create tailored, editable applications for individual vacancies.</p></div></div>
+          <section class="career-ai-card" aria-labelledby="careerCvTitle">
+            <div class="career-ai-card-heading"><div><p class="eyebrow">YOUR CAREER DOCUMENT</p><h3 id="careerCvTitle">CV library</h3><p>Upload a PDF or DOCX. We extract its text and save it privately in your Career Workspace for application drafting.</p></div><span class="career-ai-icon"><i data-lucide="file-user"></i></span></div>
+            <div class="career-cv-upload"><label class="career-upload-control"><i data-lucide="upload"></i><span>Choose your CV</span><input id="careerCvFile" type="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"></label><div><strong id="careerCvStatus">No CV uploaded</strong><small id="careerCvMeta">PDF or DOCX · Maximum 5 MB</small></div></div>
+            <p class="career-profile-note">The extracted CV text is stored with your private Career profile. Upload a newer version at any time to replace it.</p>
+          </section>
+          <section class="career-ai-card career-writer-card" aria-labelledby="careerWriterTitle">
+            <div class="career-ai-card-heading"><div><p class="eyebrow">AI APPLICATION STUDIO</p><h3 id="careerWriterTitle">Create a tailored application</h3><p>Choose a vacancy, select the message type and generate a draft grounded in your CV.</p></div><span class="career-ai-icon"><i data-lucide="sparkles"></i></span></div>
+            <div class="career-writer-fields">
+              <label>Job title<input id="careerAiJobTitle" placeholder="e.g. Junior Frontend Developer"></label>
+              <label>Company<input id="careerAiCompany" placeholder="Company name"></label>
+              <label class="career-writer-wide">Job description<textarea id="careerAiJobDescription" rows="5" placeholder="Paste the full job description or select Generate application from a job listing."></textarea></label>
+              <label>Draft type<select id="careerAiKind"><option value="application_email">Application email</option><option value="cover_letter">Cover letter</option><option value="recruiter_message">Recruiter message</option><option value="whatsapp_message">WhatsApp message</option><option value="application_answers">Application answers</option></select></label>
+              <label>Style<select id="careerAiTone"><option value="natural">Natural and professional</option><option value="concise">Concise</option><option value="confident">Confident</option></select></label>
+            </div>
+            <div class="career-writer-actions"><button class="button button-red" id="careerAiGenerate" type="button"><i data-lucide="sparkles"></i> Generate draft</button><span id="careerAiStatus" role="status">Your CV is used as the source of truth.</span></div>
+            <label class="career-draft-label" for="careerAiDraft">Editable draft</label>
+            <textarea id="careerAiDraft" rows="12" placeholder="Your generated application will appear here. You can edit it before copying or sending."></textarea>
+            <div class="career-writer-actions"><button class="button button-outline" id="careerAiCopy" type="button">Copy draft</button><button class="button button-outline" id="careerAiEmail" type="button">Open email</button><button class="button button-outline" id="careerAiWhatsApp" type="button">Open WhatsApp</button></div>
+            <p class="career-profile-note">AI drafts are not sent automatically. Review every detail before contacting an employer. Sending through email or WhatsApp will be added to the connected outreach workflow separately.</p>
+          </section>
           <form id="careerProfileForm" class="career-profile-form">
             <label>Professional headline<input name="headline" value="Junior Software Developer | Full-Stack Web Development | Cybersecurity Enthusiast" placeholder="Your professional headline"></label>
             <label>Location<input name="location" value="Nigeria"></label>
@@ -240,7 +260,7 @@
             <label>LinkedIn URL <small>Optional — add when your profile is ready</small><input name="linkedin" type="url" placeholder="https://www.linkedin.com/in/"></label>
             <button class="button button-red" type="submit">Save professional profile</button>
           </form>
-          <p class="career-profile-note">Your profile is stored locally in this project's separate career data file. It is not sent to employers.</p>
+          <p class="career-profile-note">Your profile, CV text and application drafts are stored in your private Career Workspace. They are not shared with employers unless you choose to send them.</p>
         </div>
         <p class="career-disclaimer">Listings are collected from public feeds and may expire. Remote does not automatically mean worldwide or Nigeria-eligible. Confirm the employer's requirements, salary, legitimacy and closing date on the original listing. Freelance marketplaces are opened directly; proposals are never sent automatically.</p>
       </section>
@@ -261,6 +281,9 @@
   <div class="scan-status" id="scanStatus" hidden><div class="scan-status-top"><span class="scan-pulse"></span><strong id="scanStatusTitle">Discovery in progress</strong><button id="hideScanStatus" aria-label="Hide status"><i data-lucide="x"></i></button></div><p id="scanStatusMessage">Preparing your search…</p><div class="progress-track"><span id="scanProgress"></span></div><small id="scanProgressText">0 of 0 cities completed</small></div>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <script src="/app.js?v=20261212-access-nav" defer></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.8.0/mammoth.browser.min.js" defer></script>
   <script src="/career.js" defer></script>
+  <script src="/career-ai.js" defer></script>
 </body>
 </html>

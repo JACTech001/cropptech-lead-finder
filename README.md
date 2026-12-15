@@ -129,3 +129,16 @@ The local dashboard does not require credentials or API secrets. It is not an in
 The Email & Contact Outreach workspace builds editable, business-specific draft messages from the saved prospect details using local templates and rules. It does not call a paid AI service or send messages automatically. Gmail opens a pre-filled compose window; WhatsApp opens a pre-filled chat; calls use the device's `tel:` handler. You review and send messages or place calls yourself, then manually record the activity in the dashboard. Bulk outreach means selecting prospects and reviewing each draft one by one.
 
 The contact lookup checks a recorded public website and common `/contact`, `/contact-us`, and `/about` pages for visible `mailto:`, `tel:`, email and phone patterns. Results are unverified candidates, not proof that a number is active or belongs to WhatsApp. Each result includes source pages where matches were found. Some websites block automated requests, require JavaScript, or publish contact details in images, so extraction will not find every contact. The lookup is limited to public HTTP/HTTPS sites and rejects private/local network destinations.
+
+
+## Career CV and AI application writer
+
+The Career Workspace accepts text-based PDF and DOCX CVs (up to 5 MB). The browser extracts the document text and saves the extracted text, filename, and upload date in the signed-in user's private Neon Career Workspace. The original file bytes are not retained. Scanned/image-only PDFs are not supported by the browser text extractor.
+
+To enable AI application drafts, configure these Vercel environment variables for the project:
+
+- `OPENAI_API_KEY` — secret API key for an OpenAI-compatible chat completions provider.
+- `AI_BASE_URL` — optional API base URL; defaults to `https://api.openai.com/v1`.
+- `AI_MODEL` — optional model name; defaults to `gpt-4o-mini`.
+
+The AI endpoint is authenticated and uses the candidate's saved CV text and selected vacancy to generate editable drafts. It does not submit applications or send messages automatically. Review all generated content before using it. AI provider usage may incur charges under the provider's pricing.

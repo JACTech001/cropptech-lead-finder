@@ -42,6 +42,66 @@ let scanState = {
 };
 
 
+
+function buildCareerDraft({ profile, job, kind, tone }) {
+  const cv = String(profile.cvText || "").replace(/\s+/g, " ").trim().slice(0, 30000);
+  const description = String(job.description || "").replace(/<[^>]*>/g, " ").replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim();
+  const title = String(job.title || "the advertised role").trim();
+  const company = String(job.company || "your organisation").trim();
+  const skills = String(profile.skills || "").split(/[,;\n]/).map((x) => x.trim()).filter(Boolean);
+  const stop = new Set(["about","above","after","again","against","all","also","and","any","are","because","been","before","being","below","between","both","but","can","could","does","doing","down","during","each","few","for","from","further","had","has","have","having","here","how","into","its","just","more","most","other","our","out","over","own","same","should","some","such","than","that","the","their","them","then","there","these","they","this","those","through","under","until","very","was","were","what","when","where","which","while","who","will","with","would","your","you","role","work","team","experience","years","required","requirements","preferred","responsibilities"]);
+  const tokens = (value) => [...new Set(String(value || "").toLowerCase().match(/[a-z][a-z0-9+#.-]{1,}/g) || [])].filter((word) => !stop.has(word) && !/^\d+$/.test(word));
+  const jobTerms = tokens(title + " " + description);
+  const cvTerms = new Set(tokens(cv + " " + skills.join(" ")));
+  const matchedSkills = skills.filter((skill) => {
+    const normalized = skill.toLowerCase();
+    return normalized.length > 1 && (description.toLowerCase().includes(normalized) || title.toLowerCase().includes(normalized));
+  }).slice(0, 12);
+  const relevantTerms = jobTerms.filter((term) => cvTerms.has(term));
+  const sentences = cv.split(/(?<=[.!?])\s+|\n+/).map((x) => x.trim()).filter((x) => x.length > 24);
+  const evidence = sentences.map((sentence) => ({ sentence, score: tokens(sentence).filter((term) => jobTerms.includes(term)).length }))
+    .filter((item) => item.score > 0).sort((a,b) => b.score-a.score).slice(0, 5).map((item) => item.sentence);
+  const nameMatch = cv.match(/(?:name\s*[:|-]\s*)([A-Z][A-Za-z]+(?:\s+[A-Z][A-Za-z]+){1,3})/);
+  const name = String(profile.fullName || profile.name || nameMatch?.[1] || "").trim();
+  const signoff = name ? name : " [Your name]";
+  const headline = String(profile.headline || "").trim();
+  const portfolio = String(profile.portfolio || "").trim();
+  const location = String(profile.location || "").trim();
+  const evidenceBlock = evidence.length ? evidence.map((item) => "- " + item).join("\n") : "- Please add a specific relevant project or experience from your CV before sending.";
+  const skillLine = matchedSkills.length ? matchedSkills.join(", ") : (relevantTerms.length ? relevantTerms.slice(0, 8).join(", ") : "");
+  const gapLine = "Note for your review: the CV text did not provide clear evidence for every requirement in the vacancy. Add only details you can verify before sending.";
+  const style = tone === "concise" ? "concise" : tone === "confident" ? "confident" : "natural";
+  const opening = style === "confident" ? "I am writing to express my interest in" : "I would like to apply for";
+  const intro = headline ? headline + "." : "My background and projects are outlined in my CV.";
+  const link = portfolio ? "\nPortfolio: " + portfolio : "";
+  let draft = "";
+  if (kind === "cover_letter") {
+    draft = "Dear Hiring Team,\n\n" + opening + " the " + title + " position at " + company + ". " + intro +
+      (location ? " I am based in " + location + "." : "") + "\n\nRelevant evidence from my CV:\n" + evidenceBlock +
+      (skillLine ? "\n\nRelevant skills listed in my profile: " + skillLine + "." : "") +
+      "\n\nI would welcome the opportunity to discuss how my documented experience and projects may fit your needs. " + gapLine +
+      link + "\n\nKind regards,\n" + signoff;
+  } else if (kind === "recruiter_message" || kind === "whatsapp_message") {
+    draft = "Hello, I’m reaching out about the " + title + " opportunity at " + company + ". " +
+      (style === "concise" ? "My CV includes relevant skills and project experience" : "My background includes the following relevant experience and projects") +
+      (skillLine ? " in " + skillLine : "") + ". " +
+      (evidence[0] || "I would be happy to share my CV and discuss my relevant experience.") +
+      " Would you be open to considering my application? " + signoff + link;
+  } else if (kind === "application_answers") {
+    draft = "Relevant background for " + title + " at " + company + ":\n" + evidenceBlock +
+      (skillLine ? "\n\nRelevant skills: " + skillLine + "." : "") +
+      "\n\nRequirements needing your confirmation: compare the vacancy with your CV and add truthful examples for any requirements not evidenced above.\n" + gapLine;
+  } else {
+    draft = "Subject: Application for " + title + " – " + signoff + "\n\nDear Hiring Team,\n\n" +
+      opening + " the " + title + " role at " + company + ". " + intro +
+      "\n\nA few relevant details from my CV:\n" + evidenceBlock +
+      (skillLine ? "\n\nRelevant skills: " + skillLine + "." : "") +
+      "\n\nI have attached my CV for your consideration and would appreciate the opportunity to discuss the role. " + gapLine +
+      link + "\n\nKind regards,\n" + signoff;
+  }
+  return { draft, matchedSkills, evidenceCount: evidence.length, engine: "local-cv-matcher" };
+}
+
 function createProspectPdf(records, fields, labels) {
   const clean = (value) => String(value ?? "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^\x20-\x7E]/g, "?");
   const wrap = (value, width = 88) => {
@@ -511,42 +571,17 @@ async function handleApi(req, res, url) {
     return sendJson(res, 200, { saved: data.saved.length, applications: data.applications.length });
   }
 
+
   if (req.method === "POST" && url.pathname === "/api/career/ai-draft") {
-    const apiKey = process.env.OPENAI_API_KEY || process.env.AI_API_KEY;
-    if (!apiKey) return sendJson(res, 503, { error: "AI writing is not configured yet. Add OPENAI_API_KEY (or AI_API_KEY) to the Vercel project environment variables." });
     const body = await readBody(req);
     const profile = body.profile && typeof body.profile === "object" ? body.profile : {};
     const job = body.job && typeof body.job === "object" ? body.job : {};
-    const cvText = String(profile.cvText || "").slice(0, 30000);
-    if (!cvText.trim()) return sendJson(res, 400, { error: "Upload your CV in Career Workspace before generating an application." });
+    if (!String(profile.cvText || "").trim()) return sendJson(res, 400, { error: "Upload your CV in Career Workspace before generating an application." });
     if (!String(job.title || "").trim() || !String(job.description || "").trim()) return sendJson(res, 400, { error: "Choose a job with a description before generating an application." });
     const kind = ["application_email", "cover_letter", "recruiter_message", "whatsapp_message", "application_answers"].includes(body.kind) ? body.kind : "application_email";
     const tone = ["natural", "concise", "confident"].includes(body.tone) ? body.tone : "natural";
-    const baseUrl = String(process.env.AI_BASE_URL || "https://api.openai.com/v1").replace(/\/+$/, "");
-    const model = process.env.AI_MODEL || "gpt-4o-mini";
-    const system = "You are a careful career application writer. Use ONLY facts supported by the candidate CV/profile. Never invent employers, dates, qualifications, achievements, metrics, certifications, skills or experience. Do not claim a requirement is met unless the CV supports it. Tailor the writing to the vacancy, sound natural and specific, and avoid generic hype. If information is missing, omit it or use a clearly marked [add detail] placeholder. Return only the requested draft, without commentary.";
-    const user = "Create: " + kind + "\n\nCANDIDATE CV TEXT:\n" + cvText +
-      "\n\nADDITIONAL PROFILE (use only if consistent with CV):\n" + JSON.stringify({
-        headline: profile.headline || "", skills: profile.skills || "", experience: profile.experience || "",
-        certifications: profile.certifications || "", projects: profile.projects || "", portfolio: profile.portfolio || "",
-        location: profile.location || ""
-      }).slice(0, 12000) +
-      "\n\nVACANCY:\n" + JSON.stringify({
-        title: String(job.title || "").slice(0, 300), company: String(job.company || "").slice(0, 300),
-        location: String(job.location || "").slice(0, 300), description: String(job.description || "").slice(0, 9000),
-        url: String(job.url || "").slice(0, 1000)
-      }) + "\n\nTone: " + tone + ". Write a ready-to-edit, truthful draft. Use an appropriate subject line for an email. Keep WhatsApp concise.";
-    const response = await fetch(baseUrl + "/chat/completions", {
-      method: "POST",
-      headers: { "Authorization": "Bearer " + apiKey, "Content-Type": "application/json" },
-      body: JSON.stringify({ model, temperature: 0.65, messages: [{ role: "system", content: system }, { role: "user", content: user }] }),
-      signal: AbortSignal.timeout(45000)
-    });
-    const result = await response.json().catch(() => ({}));
-    if (!response.ok) return sendJson(res, 502, { error: result.error?.message || "The AI provider could not generate a draft." });
-    const draft = result.choices?.[0]?.message?.content;
-    if (!draft) return sendJson(res, 502, { error: "The AI provider returned an empty draft." });
-    return sendJson(res, 200, { draft: String(draft).trim(), model });
+    const result = buildCareerDraft({ profile, job, kind, tone });
+    return sendJson(res, 200, { ...result, model: "Free CV-based drafting (no API key)" });
   }
 
   if (req.method === "GET" && url.pathname === "/api/career/opportunities") {

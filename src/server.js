@@ -104,19 +104,32 @@ function createProspectPdf(records, fields, labels) {
   return Buffer.from(pdf, "ascii");
 }
 
-function readLeads() {
-  try {
-    return JSON.parse(fs.readFileSync(DATA_FILE, "utf8"));
-  } catch {
-    return [];
-  }
+async function await readLeads() {
+  const result = await getDatabasePool().query(
+    "SELECT record FROM public.prospects ORDER BY record->>'name' ASC"
+  );
+  return result.rows.map((row) => row.record).filter((record) => record && typeof record === "object");
 }
 
-function saveLeads(leads) {
-  fs.mkdirSync(DATA_DIR, { recursive: true });
-  const temp = DATA_FILE + ".tmp";
-  fs.writeFileSync(temp, JSON.stringify(leads, null, 2), "utf8");
-  fs.renameSync(temp, DATA_FILE);
+async function saveLeads(leads) {
+  if (!Array.isArray(leads) || !leads.length) return;
+  const pool = getDatabasePool();
+  for (let offset = 0; offset < leads.length; offset += 150) {
+    const batch = leads.slice(offset, offset + 150);
+    await pool.query(
+      `INSERT INTO public.prospects (id, osm_type, osm_id, city, industry, public_email, phone, record)
+       SELECT COALESCE(item->>'id', (item->>'osmType') || '-' || (item->>'osmId')),
+              item->>'osmType', item->>'osmId', item->>'city', item->>'industry',
+              NULLIF(item->>'publicEmail', ''), NULLIF(item->>'phone', ''), item
+       FROM jsonb_array_elements($1::jsonb) AS item
+       ON CONFLICT (id) DO UPDATE SET
+         osm_type = EXCLUDED.osm_type, osm_id = EXCLUDED.osm_id,
+         city = EXCLUDED.city, industry = EXCLUDED.industry,
+         public_email = EXCLUDED.public_email, phone = EXCLUDED.phone,
+         record = EXCLUDED.record, updated_at = now()`,
+      [JSON.stringify(batch)]
+    );
+  }
 }
 
 function leadId(lead) {
@@ -217,7 +230,7 @@ async function runScan(cities) {
     errors: []
   };
 
-  let existing = readLeads();
+  let existing = await readLeads();
   for (const city of cities) {
     scanState.currentCity = city;
     scanState.message = `Searching ${city} on OpenStreetMap…`;
@@ -251,7 +264,7 @@ async function runScan(cities) {
       }
 
       existing = [...byId.values()];
-      saveLeads(existing);
+      await saveLeads(existing);
 
       console.log(`[Lead Finder] ${city}: ${discovered.length} potential listings returned.`);
       console.log(`[Lead Finder] ${newRecords} new records saved; ${refreshedRecords} existing records refreshed.`);
@@ -437,7 +450,7 @@ async function handleApi(req, res, url) {
   }
 
   if (req.method === "GET" && url.pathname === "/api/summary") {
-    const leads = readLeads();
+    const leads = await readLeads();
     return sendJson(res, 200, { summary: getSummary(leads), scan: scanState });
   }
 
@@ -453,7 +466,7 @@ async function handleApi(req, res, url) {
 
   if (req.method === "GET" && url.pathname === "/api/leads") {
     const params = url.searchParams;
-    let leads = readLeads();
+    let leads = await readLeads();
     const q = (params.get("q") || "").toLowerCase();
     const city = params.get("city") || "";
     const industry = params.get("industry") || "";
@@ -567,7 +580,7 @@ async function handleApi(req, res, url) {
     const selectedFields = [...new Set(fields)].filter((field) => Object.hasOwn(allowedFields, field));
     if (!selectedFields.length) return sendJson(res, 400, { error: "Choose at least one field to export." });
     const requestedIds = Array.isArray(body.ids) ? new Set(body.ids.map(String)) : null;
-    const leads = readLeads().filter((lead) => !requestedIds || requestedIds.has(lead.id));
+    const leads = await readLeads().filter((lead) => !requestedIds || requestedIds.has(lead.id));
     if (format === "pdf") {
       const rows = leads.map((lead) => Object.fromEntries(selectedFields.map((field) => [field, lead[field] ?? ""])));
       const pdf = createProspectPdf(rows, selectedFields, allowedFields);
@@ -589,7 +602,7 @@ async function handleApi(req, res, url) {
   const extractMatch = url.pathname.match(/^\/api\/leads\/([^/]+)\/extract-contacts$/);
   if (req.method === "POST" && extractMatch) {
     const id = decodeURIComponent(extractMatch[1]);
-    const leads = readLeads();
+    const leads = await readLeads();
     const index = leads.findIndex((lead) => lead.id === id || leadId(lead) === id);
     if (index < 0) return sendJson(res, 404, { error: "Prospect not found." });
     const lead = leads[index];
@@ -620,7 +633,7 @@ async function handleApi(req, res, url) {
       contactExtraction: { checkedAt: new Date().toISOString(), sources: [...new Set([...(lead.contactExtraction?.sources || []), ...sources])], errors: errors.slice(0, 8) },
       updatedAt: new Date().toISOString()
     };
-    saveLeads(leads);
+    await saveLeads(leads);
     return sendJson(res, 200, { lead: leads[index], foundPhones, foundEmails, sources, errors });
   }
 
@@ -628,13 +641,13 @@ async function handleApi(req, res, url) {
   if (req.method === "POST" && activityMatch) {
     const id = decodeURIComponent(activityMatch[1]);
     const body = await readBody(req);
-    const leads = readLeads();
+    const leads = await readLeads();
     const index = leads.findIndex((lead) => lead.id === id || leadId(lead) === id);
     if (index < 0) return sendJson(res, 404, { error: "Prospect not found." });
     if (!["email", "whatsapp", "call"].includes(body.channel) || !["opened", "marked_sent", "call_started", "call_completed"].includes(body.action)) return sendJson(res, 400, { error: "Invalid outreach activity." });
     const event = { channel: body.channel, action: body.action, at: new Date().toISOString(), note: typeof body.note === "string" ? body.note.slice(0, 400) : "" };
     leads[index] = { ...leads[index], outreachHistory: [...(leads[index].outreachHistory || []), event].slice(-200), updatedAt: event.at };
-    saveLeads(leads);
+    await saveLeads(leads);
     return sendJson(res, 201, { lead: leads[index], activity: event });
   }
 
@@ -658,7 +671,7 @@ async function handleApi(req, res, url) {
   if (req.method === "PATCH" && match) {
     const id = decodeURIComponent(match[1]);
     const body = await readBody(req);
-    const leads = readLeads();
+    const leads = await readLeads();
     const index = leads.findIndex((lead) => lead.id === id || leadId(lead) === id);
     if (index < 0) return sendJson(res, 404, { error: "Prospect not found." });
 
@@ -674,7 +687,7 @@ async function handleApi(req, res, url) {
     if (typeof body.serviceRationale === "string") updates.serviceRationale = body.serviceRationale.slice(0, 5000);
     if (Array.isArray(body.recommendedServices)) updates.recommendedServices = body.recommendedServices.filter((item) => typeof item === "string").slice(0, 20);
     leads[index] = { ...leads[index], ...updates, updatedAt: new Date().toISOString() };
-    saveLeads(leads);
+    await saveLeads(leads);
     return sendJson(res, 200, { lead: leads[index] });
   }
 

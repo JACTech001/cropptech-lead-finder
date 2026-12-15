@@ -160,6 +160,9 @@ async function careerLoad(refresh=false) {
       careerState.saved = data.saved || [];
       careerState.applications = data.applications || [];
       careerState.profile = data.profile || {};
+      const cvStatus = document.querySelector("#careerCvStatus");
+      const cvMeta = document.querySelector("#careerCvMeta");
+      if (cvStatus && careerState.profile.cvFileName) { cvStatus.textContent = careerState.profile.cvFileName; cvMeta.textContent = "Saved privately · " + (careerState.profile.cvUploadedAt ? new Date(careerState.profile.cvUploadedAt).toLocaleDateString() : "CV available"); }
       careerState.loaded = true;
       const form = career$("#careerProfileForm");
       for (const [key,value] of Object.entries(careerState.profile)) if (form.elements[key]) form.elements[key].value = value;

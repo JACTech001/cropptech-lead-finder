@@ -521,6 +521,7 @@ async function handleApi(req, res, url) {
     if (!cvText.trim()) return sendJson(res, 400, { error: "Upload your CV in Career Workspace before generating an application." });
     if (!String(job.title || "").trim() || !String(job.description || "").trim()) return sendJson(res, 400, { error: "Choose a job with a description before generating an application." });
     const kind = ["application_email", "cover_letter", "recruiter_message", "whatsapp_message", "application_answers"].includes(body.kind) ? body.kind : "application_email";
+    const tone = ["natural", "concise", "confident"].includes(body.tone) ? body.tone : "natural";
     const baseUrl = String(process.env.AI_BASE_URL || "https://api.openai.com/v1").replace(/\\/$/, "");
     const model = process.env.AI_MODEL || "gpt-4o-mini";
     const system = "You are a careful career application writer. Use ONLY facts supported by the candidate CV/profile. Never invent employers, dates, qualifications, achievements, metrics, certifications, skills or experience. Do not claim a requirement is met unless the CV supports it. Tailor the writing to the vacancy, sound natural and specific, and avoid generic hype. If information is missing, omit it or use a clearly marked [add detail] placeholder. Return only the requested draft, without commentary.";
@@ -534,7 +535,7 @@ async function handleApi(req, res, url) {
         title: String(job.title || "").slice(0, 300), company: String(job.company || "").slice(0, 300),
         location: String(job.location || "").slice(0, 300), description: String(job.description || "").slice(0, 9000),
         url: String(job.url || "").slice(0, 1000)
-      }) + "\\n\\nWrite a ready-to-edit, truthful draft. Use an appropriate subject line for an email. Keep WhatsApp concise.";
+      }) + "\\n\\nTone: " + tone + ". Write a ready-to-edit, truthful draft. Use an appropriate subject line for an email. Keep WhatsApp concise.";
     const response = await fetch(baseUrl + "/chat/completions", {
       method: "POST",
       headers: { "Authorization": "Bearer " + apiKey, "Content-Type": "application/json" },

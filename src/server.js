@@ -104,7 +104,7 @@ function createProspectPdf(records, fields, labels) {
   return Buffer.from(pdf, "ascii");
 }
 
-async function await readLeads() {
+async function readLeads() {
   const result = await getDatabasePool().query(
     "SELECT record FROM public.prospects ORDER BY record->>'name' ASC"
   );
@@ -121,7 +121,7 @@ async function saveLeads(leads) {
        SELECT COALESCE(item->>'id', (item->>'osmType') || '-' || (item->>'osmId')),
               item->>'osmType', item->>'osmId', item->>'city', item->>'industry',
               NULLIF(item->>'publicEmail', ''), NULLIF(item->>'phone', ''), item
-       FROM jsonb_array_elements($1::jsonb) AS item
+       FROM jsonb_array_elements($1::jsonb) AS rows(item)
        ON CONFLICT (id) DO UPDATE SET
          osm_type = EXCLUDED.osm_type, osm_id = EXCLUDED.osm_id,
          city = EXCLUDED.city, industry = EXCLUDED.industry,
@@ -580,7 +580,7 @@ async function handleApi(req, res, url) {
     const selectedFields = [...new Set(fields)].filter((field) => Object.hasOwn(allowedFields, field));
     if (!selectedFields.length) return sendJson(res, 400, { error: "Choose at least one field to export." });
     const requestedIds = Array.isArray(body.ids) ? new Set(body.ids.map(String)) : null;
-    const leads = await readLeads().filter((lead) => !requestedIds || requestedIds.has(lead.id));
+    const leads = (await readLeads()).filter((lead) => !requestedIds || requestedIds.has(lead.id));
     if (format === "pdf") {
       const rows = leads.map((lead) => Object.fromEntries(selectedFields.map((field) => [field, lead[field] ?? ""])));
       const pdf = createProspectPdf(rows, selectedFields, allowedFields);

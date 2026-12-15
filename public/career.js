@@ -52,7 +52,7 @@ function careerRenderJobs() {
     const saved = careerState.saved.some((item) => item.id === job.id);
     const snippet = job.description.replace(/\s+/g," ").slice(0,230);
     const matchScore = careerMatchScore(job);
-    return '<article class="career-job-card"><input class="career-job-select" type="checkbox" data-select-career-job="'+careerEscape(job.id)+'" aria-label="Select job" '+(careerState.selectedJobIds.has(job.id)?"checked":"")+'><div><h3>'+careerEscape(job.title)+'</h3><div class="career-job-company">'+careerEscape(job.company)+' · '+careerEscape(job.location)+'</div><div class="career-job-meta"><a class="career-source-link" href="'+careerEscape(job.sourceUrl || job.url)+'" target="_blank" rel="noreferrer">'+careerEscape(job.source)+'</a><span>'+careerEscape(job.type || "Employment")+'</span><span>'+careerEscape(job.remote ? "Remote indicated" : "Location-based / unspecified")+'</span>'+(matchScore===null?"":'<span class="career-match">Skills match · '+matchScore+'%</span>')+'</div><p class="career-job-description">'+careerEscape(snippet)+(snippet.length>=230?"…":"")+'</p></div><div class="career-job-actions"><button class="career-save" data-save-job="'+careerEscape(job.id)+'">'+(saved?"Saved ✓":"Save role")+'</button><a href="'+careerEscape(job.url)+'" target="_blank" rel="noreferrer">View original ↗</a></div></article>';
+    return '<article class="career-job-card"><input class="career-job-select" type="checkbox" data-select-career-job="'+careerEscape(job.id)+'" aria-label="Select job" '+(careerState.selectedJobIds.has(job.id)?"checked":"")+'><div><h3>'+careerEscape(job.title)+'</h3><div class="career-job-company">'+careerEscape(job.company)+' · '+careerEscape(job.location)+'</div><div class="career-job-meta"><a class="career-source-link" href="'+careerEscape(job.sourceUrl || job.url)+'" target="_blank" rel="noreferrer">'+careerEscape(job.source)+'</a><span>'+careerEscape(job.type || "Employment")+'</span><span>'+careerEscape(job.remote ? "Remote indicated" : "Location-based / unspecified")+'</span>'+(matchScore===null?"":'<span class="career-match">Skills match · '+matchScore+'%</span>')+'</div><p class="career-job-description">'+careerEscape(snippet)+(snippet.length>=230?"…":"")+'</p></div><div class="career-job-actions"><button class="career-save" data-save-job="'+careerEscape(job.id)+'">'+(saved?"Saved ✓":"Save role")+'</button><button class="career-ai-job" type="button" data-career-ai-job="'+careerEscape(job.id)+'">Generate application</button><a href="'+careerEscape(job.url)+'" target="_blank" rel="noreferrer">View original ↗</a></div></article>';
   }).join("") : '<div class="career-empty">No listings match these filters. Try a broader search or refresh the public feeds.</div>';
 }
 
@@ -114,7 +114,7 @@ function careerRenderApplications(){
 }
 function careerSaveProfileForm() {
   const form = career$("#careerProfileForm");
-  careerState.profile = Object.fromEntries(new FormData(form).entries());
+  careerState.profile = { ...careerState.profile, ...Object.fromEntries(new FormData(form).entries()) };
 }
 
 function careerJobSkeletons(count=4) {

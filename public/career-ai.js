@@ -68,7 +68,10 @@
       if (job) {
         $("#careerAiJobTitle").value = job.title || "";
         $("#careerAiCompany").value = job.company || "";
+        $("#careerAiRecipient").value = job.applicationEmail || "";
+        $("#careerAiContactStatus").textContent = job.applicationEmail ? "Email supplied by the job listing. Verify it before sending." : "No recipient email supplied yet. Use Find public recruiter email.";
         $("#careerAiJobDescription").value = job.description || "";
+        window.careerSelectedContactJob = job;
         careerShowTab("profile");
         status("Vacancy loaded. Choose a draft type and generate your application.");
         $("#careerWriterTitle")?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -105,6 +108,27 @@
         if (window.lucide) lucide.createIcons();
       }
     }
+    if (event.target.closest("#careerAiFindContact")) {
+      const button = $("#careerAiFindContact");
+      const job = window.careerSelectedContactJob || null;
+      if (!job || !job.url) return status("Select a vacancy from the job list first. For manually entered roles, use the employer's official careers page.", true);
+      button.disabled = true;
+      $("#careerAiContactStatus").textContent = "Checking the public job listing and available company contact pages…";
+      try {
+        const result = await careerApi("/api/career/contact", { method: "POST", body: JSON.stringify({ job }) });
+        if (result.emails?.length) {
+          const first = result.emails[0];
+          $("#careerAiRecipient").value = first.email;
+          $("#careerAiContactStatus").textContent = result.message + " " + result.emails.map(item => item.email + " (" + item.source + ")").join(" · ");
+        } else {
+          $("#careerAiContactStatus").textContent = result.message + (result.applyUrl ? " Apply here: " + result.applyUrl : "");
+        }
+      } catch (error) {
+        $("#careerAiContactStatus").textContent = error.message;
+      } finally {
+        button.disabled = false;
+      }
+    }
     if (event.target.closest("#careerAiCopy")) {
       const draft = $("#careerAiDraft").value;
       if (!draft.trim()) return status("Generate or write a draft first.", true);
@@ -117,7 +141,9 @@
       const firstLine = draft.split("\n").find((line) => /^subject\s*:/i.test(line)) || "";
       const subject = firstLine.replace(/^subject\s*:/i, "").trim() || "Job application – " + $("#careerAiJobTitle").value.trim();
       const body = draft.replace(/^subject\s*:[^\n]*\n?/i, "");
-      window.location.href = "mailto:?subject=" + encodeURIComponent(subject) + "&body=" + encodeURIComponent(body);
+      const recipient = $("#careerAiRecipient").value.trim();
+      if (!recipient || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(recipient)) return status("Enter or discover a valid recruiter email before opening the email app.", true);
+      window.location.href = "mailto:" + encodeURIComponent(recipient) + "?subject=" + encodeURIComponent(subject) + "&body=" + encodeURIComponent(body);
     }
     if (event.target.closest("#careerAiWhatsApp")) {
       const draft = $("#careerAiDraft").value.trim();

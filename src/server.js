@@ -584,6 +584,44 @@ async function handleApi(req, res, url) {
     return sendJson(res, 200, { ...result, model: "Free CV-based drafting (no API key)" });
   }
 
+  if (req.method === "POST" && url.pathname === "/api/career/contact") {
+    const body = await readBody(req);
+    const job = body.job && typeof body.job === "object" ? body.job : {};
+    const listingUrl = String(job.url || "").trim();
+    const companyUrl = String(job.companyUrl || "").trim();
+    if (!listingUrl || !/^https:\/\//i.test(listingUrl)) return sendJson(res, 400, { error: "A valid HTTPS job listing URL is required." });
+    const emails = new Map();
+    const checked = [];
+    const errors = [];
+    const addEmails = (values, source) => values.forEach((email) => emails.set(email.toLowerCase(), { email, source }));
+    if (job.applicationEmail && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(job.applicationEmail))) {
+      addEmails([String(job.applicationEmail)], "Provided directly by the job listing");
+    }
+    const pages = [listingUrl];
+    if (companyUrl && /^https:\/\//i.test(companyUrl)) {
+      try {
+        const base = new URL(companyUrl);
+        pages.push(base.href, new URL("/contact", base).href, new URL("/contact-us", base).href, new URL("/careers", base).href);
+      } catch {}
+    }
+    for (const page of [...new Set(pages)].slice(0, 5)) {
+      try {
+        const found = await inspectPublicPage(page);
+        checked.push(found.source);
+        addEmails(found.emails, found.source);
+      } catch (error) {
+        errors.push(error.message);
+      }
+    }
+    return sendJson(res, 200, {
+      emails: [...emails.values()].slice(0, 20),
+      checked,
+      errors: errors.slice(0, 5),
+      applyUrl: String(job.applyUrl || job.url || ""),
+      message: emails.size ? "Public contact email(s) found. Check the source and confirm the correct recipient before sending." : "No public email was found on the checked pages. Use the official application link or the employer's careers page."
+    });
+  }
+
   if (req.method === "GET" && url.pathname === "/api/career/opportunities") {
     const forceRefresh = url.searchParams.get("refresh") === "1";
     const cached = await getDatabasePool().query(
@@ -610,6 +648,9 @@ async function handleApi(req, res, url) {
           location: String(job.candidate_required_location || job.location || (job.remote ? "Remote" : "Location not stated")),
           description: String(job.description || job.description_text || "").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").slice(0, 1200),
           url: String(job.url || job.apply_url || ""),
+          applyUrl: String(job.apply_url || job.application_url || job.url || ""),
+          companyUrl: String(job.company_url || job.company_website || job.companyUrl || ""),
+          applicationEmail: String(job.application_email || job.apply_email || job.recruiter_email || job.contact_email || ""),
           type: String(job.job_type || job.jobType || ""),
           tags: Array.isArray(job.tags) ? job.tags.map(String).slice(0, 12) : [],
           date: String(job.publication_date || job.created_at || ""),

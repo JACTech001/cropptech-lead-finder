@@ -47,7 +47,7 @@ function buildCareerDraft({ profile, job, kind, tone }) {
   const cv = String(profile.cvText || "").replace(/\s+/g, " ").trim().slice(0, 30000);
   const description = String(job.description || "").replace(/<[^>]*>/g, " ").replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim();
   const title = String(job.title || "the advertised role").trim();
-  const company = String(job.company || "your organisation").trim();
+  const company = String(job.company || "").trim();
   const skills = String(profile.skills || "").split(/[,;\n]/).map((x) => x.trim()).filter(Boolean);
   const stop = new Set(["about","above","after","again","against","all","also","and","any","are","because","been","before","being","below","between","both","but","can","could","does","doing","down","during","each","few","for","from","further","had","has","have","having","here","how","into","its","just","more","most","other","our","out","over","own","same","should","some","such","than","that","the","their","them","then","there","these","they","this","those","through","under","until","very","was","were","what","when","where","which","while","who","will","with","would","your","you","role","work","team","experience","years","required","requirements","preferred","responsibilities"]);
   const tokens = (value) => [...new Set(String(value || "").toLowerCase().match(/[a-z][a-z0-9+#.-]{1,}/g) || [])].filter((word) => !stop.has(word) && !/^\d+$/.test(word));
@@ -99,6 +99,8 @@ function buildCareerDraft({ profile, job, kind, tone }) {
       "\n\nI have attached my CV for your consideration and would appreciate the opportunity to discuss the role. " + gapLine +
       link + "\n\nKind regards,\n" + signoff;
   }
+  const logoUrl = "https://raw.githubusercontent.com/JACTech001/cropptech-lead-finder/main/public/logos/cropplogotext.jpeg";
+  draft += "\n\nCroppTech logo: " + logoUrl;
   return { draft, matchedSkills, evidenceCount: evidence.length, engine: "local-cv-matcher" };
 }
 
@@ -577,7 +579,8 @@ async function handleApi(req, res, url) {
     const profile = body.profile && typeof body.profile === "object" ? body.profile : {};
     const job = body.job && typeof body.job === "object" ? body.job : {};
     if (!String(profile.cvText || "").trim()) return sendJson(res, 400, { error: "Upload your CV in Career Workspace before generating an application." });
-    if (!String(job.title || "").trim() || !String(job.description || "").trim()) return sendJson(res, 400, { error: "Choose a job with a description before generating an application." });
+    if (!String(job.title || "").trim() || !String(job.description || "").trim()) return sendJson(res, 400, { error: "Enter a job title and full job description before generating an application." });
+    if (!String(job.company || "").trim()) return sendJson(res, 400, { error: "Enter the employer or company name. It is required in every application message." });
     const kind = ["application_email", "cover_letter", "recruiter_message", "whatsapp_message", "application_answers"].includes(body.kind) ? body.kind : "application_email";
     const tone = ["natural", "concise", "confident"].includes(body.tone) ? body.tone : "natural";
     const result = buildCareerDraft({ profile, job, kind, tone });

@@ -90,6 +90,7 @@
       };
       if (!profile.cvText) return status("Upload your CV first. The AI needs your actual experience and qualifications.", true);
       if (!job.title || !job.description) return status("Enter a job title and full job description, or select a vacancy from the jobs list.", true);
+      if (!job.company) return status("Enter the employer or company name. It will be included in every application message.", true);
       button.disabled = true;
       button.textContent = "Generating…";
       status("Comparing the vacancy with your CV and preparing a tailored draft…");

@@ -382,10 +382,18 @@ async function proxyNeonAuth(req, res, endpoint) {
   let setCookies = [];
   if (typeof upstream.headers.getSetCookie === "function") {
     setCookies = upstream.headers.getSetCookie();
-  } else {
+  }
+  // Some Fetch implementations expose getSetCookie() but return an empty array
+  // even when the combined header is available. Fall back in that case too.
+  if (!setCookies.length) {
     const combined = upstream.headers.get("set-cookie");
     if (combined) setCookies = combined.split(/,(?=\s*[^;,\s]+=)/);
   }
+  console.info("[Auth/Proxy] Neon Auth response:", {
+    endpoint,
+    status: upstream.status,
+    setCookieCount: setCookies.length
+  });
   if (setCookies.length) {
     const rewritten = setCookies.map((value) => value
       .replace(/;\s*Domain=[^;]+/ig, "")

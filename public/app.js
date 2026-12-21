@@ -246,15 +246,15 @@ function createOutreachDraft(lead, channel) {
   const place = lead.city ? " in " + lead.city : "";
   if (channel === "email") return {
     subject: "A business growth introduction for " + name,
-    body: "Hello " + name + " team,\n\nI am reaching out from CroppTech, a commerce-driven technology and business company. We work with businesses to strengthen their digital presence, improve how they connect with customers and identify practical opportunities for growth.\n\nI came across " + name + ", a " + industry + " business" + place + ", and thought it may be useful to introduce CroppTech and the services we offer. We would welcome the opportunity to understand your current priorities and explore whether CroppTech could support your next stage of growth.\n\nWould you be available for a brief introductory conversation?\n\nKind regards,\nBusiness Development Team\nCroppTech"
+    body: "Hello " + name + " team,\n\nI am reaching out from CroppTech, a commerce-driven technology and business company. We work with businesses to strengthen their digital presence, improve how they connect with customers and identify practical opportunities for growth.\n\nI came across " + name + ", a " + industry + " business" + place + ", and thought it may be useful to introduce CroppTech and the services we offer. We would welcome the opportunity to understand your current priorities and explore whether CroppTech could support your next stage of growth.\n\nWould you be available for a brief introductory conversation? You can reply directly to this email. If you would prefer to continue on WhatsApp or by phone, just let us know and we can arrange that.\n\nKind regards,\nBusiness Development Team\nCroppTech"
   };
   if (channel === "whatsapp") return {
     subject: "",
-    body: "Hello " + name + " team! I am reaching out from CroppTech, a commerce-driven technology and business company. We help businesses strengthen their digital presence and explore practical growth opportunities. I came across your " + industry + " business" + place + " and wanted to introduce CroppTech and see whether our services could support your goals. Would you be open to a brief conversation?\n\nBusiness Development Team\nCroppTech"
+    body: "Hello " + name + " team! I am reaching out from CroppTech, a commerce-driven technology and business company. We help businesses strengthen their digital presence and explore practical growth opportunities. I came across your " + industry + " business" + place + " and wanted to introduce CroppTech and see whether our services could support your goals. Would you be open to a brief conversation? You can reply directly here on WhatsApp, or let us know if you would prefer to continue by email or phone.\n\nBusiness Development Team\nCroppTech"
   };
   return {
     subject: "",
-    body: "Hello, I am calling from the CroppTech Business Development Team. I came across " + name + " and wanted to briefly introduce our business technology and commerce services. Is this a convenient time to speak with the person responsible for business development or digital operations?"
+    body: "Hello, I am calling from the CroppTech Business Development Team. I came across " + name + " and wanted to briefly introduce our business technology and commerce services. Is this a convenient time to speak with the person responsible for business development or digital operations? If they are interested, ask whether they would prefer CroppTech to follow up by WhatsApp, email or phone, and confirm the appropriate contact detail."
   };
 }
 function renderOutreach() {

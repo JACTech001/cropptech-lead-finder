@@ -8,7 +8,7 @@
   <link rel="stylesheet" href="/styles.css">
   <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js" defer></script>
 </head>
-<body>
+<body class="auth-pending">
   <div class="app-shell">
     <aside class="sidebar" id="sidebar">
       <div class="workspace-label">NAVIGATION</div>
@@ -19,7 +19,7 @@
         <button class="nav-link" data-page="pipeline"><i class="nav-icon" data-lucide="workflow"></i><span>Outreach pipeline</span></button>
         <button class="nav-link" data-page="outreach"><i class="nav-icon" data-lucide="send"></i><span>Email & contact outreach</span></button>
         <div class="nav-divider-label" hidden>CAREER WORKSPACE</div>
-        <button class="nav-link" data-page="career"><i class="nav-icon" data-lucide="briefcase-business"></i><span>Tech opportunities</span></button>
+        <button class="nav-link" data-page="career" hidden><i class="nav-icon" data-lucide="briefcase-business"></i><span>Tech opportunities</span></button>
       </nav>
       <div class="sidebar-bottom">
         <div class="source-note"><span class="source-dot"></span><span>Discovery data source<strong>OpenStreetMap</strong></span></div>
@@ -41,7 +41,7 @@
       </header>
 
       <section class="page-view active" id="page-overview">
-        <div class="overview-switcher" role="tablist" aria-label="Overview workspace">
+        <div class="overview-switcher" hidden role="tablist" aria-label="Overview workspace">
           <button class="overview-switch active" type="button" data-overview-structure="business" role="tab" aria-selected="true">Business Leads</button>
           <button class="overview-switch" type="button" data-overview-structure="career" role="tab" aria-selected="false">Career & Independent Work</button>
         </div>

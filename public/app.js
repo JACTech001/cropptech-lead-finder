@@ -697,6 +697,8 @@ async function init() {
     const canLeads = isOwner || ["read", "manage"].includes(session.access.lead_access);
     const canCareer = isOwner || ["read", "manage"].includes(session.access.career_access);
     if (manageUsersButton) manageUsersButton.hidden = !canManageUsers;
+    const mobileBottomNav = document.querySelector(".mobile-bottom-nav");
+    if (mobileBottomNav) mobileBottomNav.hidden = !canLeads;
     if (!canLeads && !canCareer) {
       toast("Your account has no workspace access. Contact the administrator.");
       window.location.replace("/auth.html");

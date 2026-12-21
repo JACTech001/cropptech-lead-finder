@@ -66,10 +66,11 @@ function closeMobileSidebar(){ const sidebar=$("#sidebar"),scrim=$("#sidebarScri
 
 function showPage(name) {
   $$(".page-view").forEach((page) => page.classList.toggle("active", page.id === `page-${name}`));
-  $$(".nav-link").forEach((link) => link.classList.toggle("active", link.dataset.page === name));
+  $(".nav-link, .mobile-nav-link").forEach((link) => link.classList.toggle("active", link.dataset.page === name));
   const labels = { overview: "Overview", discover: "Discover prospects", leads: "All prospects", pipeline: "Outreach pipeline", outreach: "Email & contact outreach", career: "Tech opportunities" };
   $("#pageCrumb").textContent = labels[name] || "Overview";
   closeMobileSidebar();
+  window.scrollTo({ top: 0, behavior: "instant" });
   if (name === "discover") populateDiscoveryInfo();
   if (name === "leads") loadLeads().catch((error) => toast(error.message));
   if (name === "pipeline") renderPipeline();
@@ -484,7 +485,7 @@ async function pollScan() {
 }
 
 function bindEvents() {
-  $$(".nav-link").forEach((link) => link.addEventListener("click", () => showPage(link.dataset.page)));
+  $(".nav-link, .mobile-nav-link").forEach((link) => link.addEventListener("click", () => showPage(link.dataset.page)));
   $$("[data-goto]").forEach((button) => button.addEventListener("click", () => showPage(button.dataset.goto)));
   ["#topScan", "#discoveryScan", "#openCityPicker"].forEach((selector) => $(selector).addEventListener("click", openScanModal));
   $("#mobileMenu").addEventListener("click", () => $("#sidebar").classList.contains("open") ? closeMobileSidebar() : openMobileSidebar());
@@ -702,8 +703,7 @@ async function init() {
       return;
     }
     document.querySelectorAll('[data-page="discover"],[data-page="leads"],[data-page="pipeline"],[data-page="outreach"]').forEach(node => { node.hidden = !canLeads; });
-    const careerNav = document.querySelector('[data-page="career"]');
-    if (careerNav) careerNav.hidden = !canCareer;
+    document.querySelectorAll('[data-page="career"]').forEach(node => { node.hidden = !canCareer; });
     const careerNavLabel = document.querySelector(".nav-divider-label");
     if (careerNavLabel) careerNavLabel.hidden = !canCareer;
     const topScan = document.querySelector("#topScan");

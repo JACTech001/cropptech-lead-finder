@@ -18,17 +18,26 @@ function getPool() {
 export async function getAuthSession(req) {
   if (!AUTH_BASE_URL) throw new Error("NEON_AUTH_BASE_URL is not configured.");
   const cookie = req.headers.cookie || "";
-  if (!cookie) return null;
+  if (!cookie) {
+    console.warn("[Auth/Session] No browser cookie header reached the session endpoint.");
+    return null;
+  }
   const response = await fetch(new URL("get-session", AUTH_BASE_URL.endsWith("/") ? AUTH_BASE_URL : AUTH_BASE_URL + "/"), {
     method: "GET",
     headers: { cookie, accept: "application/json" },
     cache: "no-store",
     signal: AbortSignal.timeout(8000)
   });
-  if (response.status === 401 || response.status === 403) return null;
+  console.info("[Auth/Session] Neon Auth get-session status:", response.status);
+  if (response.status === 401 || response.status === 403) {
+    console.warn("[Auth/Session] Neon Auth rejected the browser session cookie.");
+    return null;
+  }
   if (!response.ok) throw new Error("Authentication service could not validate this session.");
   const payload = await response.json();
-  if (!payload?.user?.id || !payload?.session) return null;
+  const validPayload = Boolean(payload?.user?.id && payload?.session);
+  console.info("[Auth/Session] Session payload validation:", validPayload ? "valid" : "missing user/session");
+  if (!validPayload) return null;
   return payload;
 }
 
@@ -37,7 +46,9 @@ export async function getUserAccess(userId) {
     "SELECT user_id, role, lead_access, career_access, active FROM public.app_user_access WHERE user_id = $1 LIMIT 1",
     [userId]
   );
-  return result.rows[0] || null;
+  const access = result.rows[0] || null;
+  console.info("[Auth/Session] Workspace access lookup:", access ? `found; active=${access.active === true}` : "no matching access row");
+  return access;
 }
 
 export async function authenticateRequest(req) {

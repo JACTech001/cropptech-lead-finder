@@ -34,11 +34,18 @@ export async function getAuthSession(req) {
     return null;
   }
   if (!response.ok) throw new Error("Authentication service could not validate this session.");
+
   const payload = await response.json();
-  const validPayload = Boolean(payload?.user?.id && payload?.session);
+  // Neon Auth's managed REST API wraps successful responses in { data: ... }.
+  // Keep compatibility with plain Better Auth responses, which return the
+  // session object directly.
+  const sessionData = payload?.data && typeof payload.data === "object"
+    ? payload.data
+    : payload;
+  const validPayload = Boolean(sessionData?.user?.id && sessionData?.session);
   console.info("[Auth/Session] Session payload validation:", validPayload ? "valid" : "missing user/session");
   if (!validPayload) return null;
-  return payload;
+  return sessionData;
 }
 
 export async function getUserAccess(userId) {

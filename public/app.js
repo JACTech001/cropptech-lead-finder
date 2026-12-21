@@ -726,8 +726,13 @@ async function init() {
       if (canCareer) await careerLoad();
     }
     if (window.lucide) window.lucide.createIcons();
+    // Reveal the application only after the signed-in user's workspace permissions
+    // have been applied, preventing restricted workspace navigation from flashing.
+    document.body.classList.remove("auth-pending");
   } catch (error) {
-    toast(error.message);
+    console.error("[Workspace initialization]", error);
+    toast(error.message || "Could not load your workspace permissions. Please sign in again.");
+    window.location.replace("/auth.html");
   }
 }
 

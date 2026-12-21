@@ -8,16 +8,16 @@
   <link rel="stylesheet" href="/styles.css">
   <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js" defer></script>
 </head>
-<body class="auth-pending">
+<body>
   <div class="app-shell">
     <aside class="sidebar" id="sidebar">
       <div class="workspace-label">NAVIGATION</div>
       <nav class="main-nav" aria-label="Main navigation">
         <button class="nav-link active" data-page="overview"><i class="nav-icon" data-lucide="layout-dashboard"></i><span>Overview</span></button>
-        <button class="nav-link" data-page="discover"><i class="nav-icon" data-lucide="radar"></i><span>Discover prospects</span></button>
-        <button class="nav-link" data-page="leads"><i class="nav-icon" data-lucide="building-2"></i><span>All prospects</span><span class="nav-count" id="navLeadCount">0</span></button>
-        <button class="nav-link" data-page="pipeline"><i class="nav-icon" data-lucide="workflow"></i><span>Outreach pipeline</span></button>
-        <button class="nav-link" data-page="outreach"><i class="nav-icon" data-lucide="send"></i><span>Email & contact outreach</span></button>
+        <button class="nav-link" data-page="discover" hidden><i class="nav-icon" data-lucide="radar"></i><span>Discover prospects</span></button>
+        <button class="nav-link" data-page="leads" hidden><i class="nav-icon" data-lucide="building-2"></i><span>All prospects</span><span class="nav-count" id="navLeadCount">0</span></button>
+        <button class="nav-link" data-page="pipeline" hidden><i class="nav-icon" data-lucide="workflow"></i><span>Outreach pipeline</span></button>
+        <button class="nav-link" data-page="outreach" hidden><i class="nav-icon" data-lucide="send"></i><span>Email & contact outreach</span></button>
         <div class="nav-divider-label" hidden>CAREER WORKSPACE</div>
         <button class="nav-link" data-page="career" hidden><i class="nav-icon" data-lucide="briefcase-business"></i><span>Tech opportunities</span></button>
       </nav>
@@ -36,7 +36,7 @@
           <span class="connection"><i></i> Local database</span>
           <button class="button button-outline button-small" id="manageUsers" type="button" hidden>Manage users</button>
           <button class="button button-outline button-small" id="signOut" type="button">Sign out</button>
-          <button class="button button-dark button-small" id="topScan"><i data-lucide="plus"></i> Find prospects</button>
+          <button class="button button-dark button-small" id="topScan" hidden><i data-lucide="plus"></i> Find prospects</button>
         </div>
       </header>
 
@@ -45,7 +45,7 @@
           <button class="overview-switch active" type="button" data-overview-structure="business" role="tab" aria-selected="true">Business Leads</button>
           <button class="overview-switch" type="button" data-overview-structure="career" role="tab" aria-selected="false">Career & Independent Work</button>
         </div>
-        <div class="overview-structure active" id="overview-business" data-overview-panel="business">
+        <div class="overview-structure active" id="overview-business" hidden data-overview-panel="business">
 
         <div class="overview-intro">
           <div>

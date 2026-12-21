@@ -572,5 +572,4 @@ input,select,textarea{accent-color:#315fe8}
 
 .outreach-view-switch{display:flex;gap:4px;padding:4px;margin:12px 0 2px;background:#f1f4f8;border:1px solid var(--line);border-radius:9px;width:max-content;max-width:100%}.outreach-view-tab{border:0;border-radius:6px;padding:8px 18px;background:transparent;color:#66758a;font:inherit;font-size:10px;font-weight:750;cursor:pointer}.outreach-view-tab.active{background:#fff;color:var(--blue);box-shadow:0 1px 4px #1c2b451a}.outreach-view-tab:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
 
-/* Do not render workspace UI until the authenticated account permissions are applied. */
-body.auth-pending .app-shell{visibility:hidden}
+/* Workspace sections and navigation start hidden until permissions are resolved. */

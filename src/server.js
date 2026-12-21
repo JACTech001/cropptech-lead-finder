@@ -375,7 +375,17 @@ async function proxyNeonAuth(req, res, endpoint) {
     cache: "no-store",
     signal: AbortSignal.timeout(12000)
   });
-  const setCookies = typeof upstream.headers.getSetCookie === "function" ? upstream.headers.getSetCookie() : [];
+  // Preserve every auth cookie across the same-origin proxy. Node's Fetch Headers
+  // exposes getSetCookie() on current runtimes, but compatible runtimes may only
+  // expose the combined Set-Cookie header. Split at cookie boundaries without
+  // splitting the comma inside an Expires date.
+  let setCookies = [];
+  if (typeof upstream.headers.getSetCookie === "function") {
+    setCookies = upstream.headers.getSetCookie();
+  } else {
+    const combined = upstream.headers.get("set-cookie");
+    if (combined) setCookies = combined.split(/,(?=\s*[^;,\s]+=)/);
+  }
   if (setCookies.length) {
     const rewritten = setCookies.map((value) => value
       .replace(/;\s*Domain=[^;]+/ig, "")

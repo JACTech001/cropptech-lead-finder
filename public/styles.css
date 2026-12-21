@@ -569,3 +569,5 @@ input,select,textarea{accent-color:#315fe8}
 .career-writer-card>textarea{font-family:inherit;line-height:1.6;resize:vertical}
 .career-ai-job{border:1px solid #e2b5b5!important;background:#fff!important;color:#a40000!important}
 @media(max-width:720px){.career-ai-card{padding:14px}.career-writer-fields{grid-template-columns:1fr}.career-writer-wide{grid-column:1}.career-cv-upload{align-items:flex-start;flex-direction:column}.career-writer-actions{align-items:stretch}.career-writer-actions button{flex:1}}
+
+.outreach-view-switch{display:flex;gap:4px;padding:4px;margin:12px 0 2px;background:#f1f4f8;border:1px solid var(--line);border-radius:9px;width:max-content;max-width:100%}.outreach-view-tab{border:0;border-radius:6px;padding:8px 18px;background:transparent;color:#66758a;font:inherit;font-size:10px;font-weight:750;cursor:pointer}.outreach-view-tab.active{background:#fff;color:var(--blue);box-shadow:0 1px 4px #1c2b451a}.outreach-view-tab:focus-visible{outline:2px solid var(--blue);outline-offset:2px}

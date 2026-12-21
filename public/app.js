@@ -258,8 +258,10 @@ function renderOutreach() {
   const query = ($("#outreachSearch").value || "").trim().toLowerCase();
   const visible = state.leads.filter((lead) => [lead.name, lead.city, lead.industry].some((value) => String(value || "").toLowerCase().includes(query)));
   const selected = outreachSelected();
-  const events = state.leads.flatMap((lead) => lead.outreachHistory || []);
-  const completed = (channel, action) => events.filter((item) => item.channel === channel && item.action === action).length;
+  // Count each saved prospect once per channel, regardless of how many times its activity is recorded.
+  const completed = (channel, action) => state.leads.filter((lead) =>
+    (lead.outreachHistory || []).some((item) => item.channel === channel && item.action === action)
+  ).length;
   $("#outreachMetrics").innerHTML = "<article><span>Selected prospects</span><strong>" + selected.length + "</strong></article><article><span>With public email</span><strong>" + state.leads.filter((lead) => lead.publicEmail || (lead.emailCandidates || []).length).length + "</strong></article><article><span>With phone number</span><strong>" + state.leads.filter((lead) => lead.phone || (lead.contactCandidates || []).length).length + "</strong></article><article><span>Emails marked sent</span><strong>" + completed("email", "marked_sent") + "</strong></article><article><span>WhatsApp messages marked sent</span><strong>" + completed("whatsapp", "marked_sent") + "</strong></article>";
   const pageLeads = visible.slice(0, state.outreachLimit);
   const moreButton = visible.length > pageLeads.length ? '<button type="button" class="outreach-load-more" data-outreach-more>Show next ' + Math.min(100, visible.length - pageLeads.length) + ' (' + (visible.length - pageLeads.length).toLocaleString() + ' remaining)</button>' : "";

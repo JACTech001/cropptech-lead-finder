@@ -44,7 +44,9 @@ function escapeHtml(value) {
 async function api(url, options = {}) {
   const response = await fetch(url, {
     ...options,
-    headers: { "Content-Type": "application/json", ...(options.headers || {}) }
+    credentials: "same-origin",
+    cache: "no-store",
+    headers: { "Accept": "application/json", "Content-Type": "application/json", ...(options.headers || {}) }
   });
   const data = response.headers.get("content-type")?.includes("application/json")
     ? await response.json()
@@ -66,7 +68,7 @@ function closeMobileSidebar(){ const sidebar=$("#sidebar"),scrim=$("#sidebarScri
 
 function showPage(name) {
   $$(".page-view").forEach((page) => page.classList.toggle("active", page.id === `page-${name}`));
-  $$$(".nav-link, .mobile-nav-link").forEach((link) => link.classList.toggle("active", link.dataset.page === name));
+  $(".nav-link, .mobile-nav-link").forEach((link) => link.classList.toggle("active", link.dataset.page === name));
   const labels = { overview: "Overview", discover: "Discover prospects", leads: "All prospects", pipeline: "Outreach pipeline", outreach: "Email & contact outreach", career: "Tech opportunities" };
   $("#pageCrumb").textContent = labels[name] || "Overview";
   closeMobileSidebar();
@@ -128,6 +130,7 @@ async function loadHome() {
     api("/api/summary"),
     api("/api/leads")
   ]);
+  if (!summary?.summary || !Array.isArray(leads?.leads)) throw new Error("The database returned an incomplete response. Please retry.");
   state.summary = summary.summary;
   state.scan = summary.scan || { discovered: 0 };
   state.leads = leads.leads;
@@ -684,18 +687,70 @@ function bindEvents() {
   });
 }
 
+function showWorkspaceDataError(message, onRetry) {
+  let banner = $("#workspaceDataError");
+  if (!banner) {
+    banner = document.createElement("section");
+    banner.id = "workspaceDataError";
+    banner.className = "workspace-data-error";
+    banner.setAttribute("role", "alert");
+    const shell = document.querySelector(".main-area");
+    const topbar = document.querySelector(".topbar");
+    shell.insertBefore(banner, topbar ? topbar.nextSibling : shell.firstChild);
+  }
+  banner.replaceChildren();
+  const copy = document.createElement("div");
+  const title = document.createElement("strong");
+  title.textContent = "Your workspace is connected, but its data did not finish loading.";
+  const detail = document.createElement("p");
+  detail.textContent = message || "Please check your connection and try again.";
+  copy.append(title, detail);
+  const retry = document.createElement("button");
+  retry.type = "button";
+  retry.className = "button button-red";
+  retry.textContent = "Retry database connection";
+  retry.addEventListener("click", async () => {
+    retry.disabled = true;
+    retry.textContent = "Retrying…";
+    try {
+      await onRetry();
+      banner.remove();
+    } catch (error) {
+      detail.textContent = error.message || "The database request failed. Please try again.";
+      retry.disabled = false;
+      retry.textContent = "Retry database connection";
+    }
+  });
+  banner.append(copy, retry);
+}
+
 async function init() {
-  bindEvents();
+  let authenticated = false;
+  let canLeads = false;
+  let canCareer = false;
+  const loadWorkspaceData = async () => {
+    if (canLeads) {
+      const [config] = await Promise.all([api("/api/config")]);
+      state.config = config;
+      await loadHome();
+      populateFilters();
+    }
+    if (canCareer) await careerLoad();
+    if (window.lucide) window.lucide.createIcons();
+  };
+
   try {
+    bindEvents();
     const session = await api("/api/auth/session");
     if (!session.user || !session.access?.active) {
       window.location.replace("/auth.html");
       return;
     }
+    authenticated = true;
     const isOwner = session.access.role === "owner";
     const canManageUsers = ["owner", "administrator"].includes(session.access.role);
-    const canLeads = isOwner || ["read", "manage"].includes(session.access.lead_access);
-    const canCareer = isOwner || ["read", "manage"].includes(session.access.career_access);
+    canLeads = isOwner || ["read", "manage"].includes(session.access.lead_access);
+    canCareer = isOwner || ["read", "manage"].includes(session.access.career_access);
     if (manageUsersButton) manageUsersButton.hidden = !canManageUsers;
     const mobileBottomNav = document.querySelector(".mobile-bottom-nav");
     if (mobileBottomNav) mobileBottomNav.hidden = !canLeads;
@@ -720,21 +775,23 @@ async function init() {
       const businessSwitch = document.querySelector('[data-overview-structure="business"]');
       if (businessSwitch) businessSwitch.hidden = true;
       showPage("overview");
-      await careerLoad();
-    } else {
-      state.config = await api("/api/config");
-      await loadHome();
-      populateFilters();
-      if (canCareer) await careerLoad();
     }
-    if (window.lucide) window.lucide.createIcons();
-    // Reveal the application only after the signed-in user's workspace permissions
-    // have been applied, preventing restricted workspace navigation from flashing.
     document.body.classList.remove("auth-pending");
+    try {
+      await loadWorkspaceData();
+    } catch (error) {
+      console.error("[Workspace data loading]", error);
+      showWorkspaceDataError(error.message, loadWorkspaceData);
+    }
   } catch (error) {
     console.error("[Workspace initialization]", error);
-    toast(error.message || "Could not load your workspace permissions. Please sign in again.");
-    window.location.replace("/auth.html");
+    if (!authenticated) {
+      toast(error.message || "Could not validate your session. Please sign in again.");
+      window.location.replace("/auth.html");
+      return;
+    }
+    document.body.classList.remove("auth-pending");
+    showWorkspaceDataError(error.message, loadWorkspaceData);
   }
 }
 

@@ -66,11 +66,11 @@ function closeMobileSidebar(){ const sidebar=$("#sidebar"),scrim=$("#sidebarScri
 
 function showPage(name) {
   $$(".page-view").forEach((page) => page.classList.toggle("active", page.id === `page-${name}`));
-  $(".nav-link, .mobile-nav-link").forEach((link) => link.classList.toggle("active", link.dataset.page === name));
+  $$(".nav-link, .mobile-nav-link").forEach((link) => link.classList.toggle("active", link.dataset.page === name));
   const labels = { overview: "Overview", discover: "Discover prospects", leads: "All prospects", pipeline: "Outreach pipeline", outreach: "Email & contact outreach", career: "Tech opportunities" };
   $("#pageCrumb").textContent = labels[name] || "Overview";
   closeMobileSidebar();
-  window.scrollTo({ top: 0, behavior: "instant" });
+  window.scrollTo(0, 0);
   if (name === "discover") populateDiscoveryInfo();
   if (name === "leads") loadLeads().catch((error) => toast(error.message));
   if (name === "pipeline") renderPipeline();

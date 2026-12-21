@@ -640,6 +640,7 @@ input,select,textarea{accent-color:#315fe8}
 .workspace-data-error strong{font-size:13px}.workspace-data-error p{margin:5px 0 0;font-size:11px;line-height:1.5;color:#855858}
 .workspace-data-error .button{flex:none}
 @media(max-width:720px){
+  .mobile-bottom-nav[hidden]{display:none!important}
   .mobile-menu{display:grid!important;place-items:center;width:42px;height:42px;min-width:42px;padding:0;border:1px solid var(--line);border-radius:9px;background:#fff;color:#24354d}
   .mobile-menu svg{width:21px;height:21px}
   .topbar{position:sticky;top:0;z-index:30;min-height:60px;height:auto;padding:8px 10px;gap:8px}

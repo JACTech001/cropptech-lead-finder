@@ -246,16 +246,13 @@ function createOutreachDraft(lead, channel) {
   const place = lead.city ? " in " + lead.city : "";
   if (channel === "email") return {
     subject: "A business growth introduction for " + name,
-    body: "Hello " + name + " team,\n\nI am reaching out from CroppTech, a commerce-driven technology and business company. We work with businesses to strengthen their digital presence, improve how they connect with customers and identify practical opportunities for growth.\n\nI came across " + name + ", a " + industry + " business" + place + ", and thought it may be useful to introduce CroppTech and the services we offer. We would welcome the opportunity to understand your current priorities and explore whether CroppTech could support your next stage of growth.\n\nWould you be available for a brief introductory conversation? You can reply directly to this email, message us on WhatsApp, or call our team using the contact details below.\n\nCroppTech contact details:\nEmail: cropptechnologieswithcommerce@gmail.com\nWhatsApp: +234 906 841 7314 (https://wa.me/2349068417314)\nPhone: +234 701 557 7804\nWebsite: https://cropptech.vercel.app/\n\nKind regards,\nBusiness Development Team\nCroppTech"
+    body: "Hello " + name + " team,\n\nI am reaching out from CroppTech, a commerce-driven technology and business company. We work with businesses to strengthen their digital presence, improve how they connect with customers and identify practical opportunities for growth.\n\nI came across " + name + ", a " + industry + " business" + place + ", and thought it may be useful to introduce CroppTech and the services we offer. We would welcome the opportunity to understand your current priorities and explore whether CroppTech could support your next stage of growth.\n\nWould you be available for a brief introductory conversation? You can reply directly to this email, message us on WhatsApp, or message either of our WhatsApp numbers below.\n\nCroppTech contact details:\nEmail: cropptechnologieswithcommerce@gmail.com\nWhatsApp: +234 906 841 7314 (https://wa.me/2349068417314)\nWhatsApp: +234 902 185 1554 (https://wa.me/2349021851554)\nWebsite: https://cropptech.vercel.app/\n\nKind regards,\nBusiness Development Team\nCroppTech"
   };
   if (channel === "whatsapp") return {
     subject: "",
-    body: "Hello " + name + " team! I am reaching out from CroppTech, a commerce-driven technology and business company. We help businesses strengthen their digital presence and explore practical growth opportunities. I came across your " + industry + " business" + place + " and wanted to introduce CroppTech and see whether our services could support your goals. Would you be open to a brief conversation? You can reply directly here on WhatsApp, email us at cropptechnologieswithcommerce@gmail.com, or call +234 701 557 7804. You can also learn more at https://cropptech.vercel.app/.\n\nBusiness Development Team\nCroppTech\nCroppTech contact: cropptechnologieswithcommerce@gmail.com | WhatsApp: +234 906 841 7314"
+    body: "Hello " + name + " team! I am reaching out from CroppTech, a commerce-driven technology and business company. We help businesses strengthen their digital presence and explore practical growth opportunities. I came across your " + industry + " business" + place + " and wanted to introduce CroppTech and see whether our services could support your goals. Would you be open to a brief conversation? You can reply directly here on WhatsApp, email us at cropptechnologieswithcommerce@gmail.com, or reach us on WhatsApp at +234 902 185 1554 (https://wa.me/2349021851554). You can also learn more at https://cropptech.vercel.app/.\n\nBusiness Development Team\nCroppTech\nCroppTech contact: cropptechnologieswithcommerce@gmail.com | WhatsApp: +234 906 841 7314 (https://wa.me/2349068417314) | +234 902 185 1554 (https://wa.me/2349021851554)"
   };
-  return {
-    subject: "",
-    body: "Hello, I am calling from the CroppTech Business Development Team. I came across " + name + " and wanted to briefly introduce our business technology and commerce services. Is this a convenient time to speak with the person responsible for business development or digital operations? If they are interested, ask: “What is the best way for CroppTech to send you more information—WhatsApp, email or a phone call?” Our contact details are WhatsApp +234 906 841 7314, phone +234 701 557 7804, email cropptechnologieswithcommerce@gmail.com, and website https://cropptech.vercel.app/."
-  };
+  return { subject: "", body: "" };
 }
 function renderOutreach() {
   const query = ($("#outreachSearch").value || "").trim().toLowerCase();
@@ -263,7 +260,7 @@ function renderOutreach() {
   const selected = outreachSelected();
   const events = state.leads.flatMap((lead) => lead.outreachHistory || []);
   const completed = (channel, action) => events.filter((item) => item.channel === channel && item.action === action).length;
-  $("#outreachMetrics").innerHTML = "<article><span>Selected prospects</span><strong>" + selected.length + "</strong></article><article><span>With public email</span><strong>" + state.leads.filter((lead) => lead.publicEmail || (lead.emailCandidates || []).length).length + "</strong></article><article><span>With phone number</span><strong>" + state.leads.filter((lead) => lead.phone || (lead.contactCandidates || []).length).length + "</strong></article><article><span>Emails marked sent</span><strong>" + completed("email", "marked_sent") + "</strong></article><article><span>WhatsApp messages marked sent</span><strong>" + completed("whatsapp", "marked_sent") + "</strong></article><article><span>Calls completed</span><strong>" + completed("call", "call_completed") + "</strong></article>";
+  $("#outreachMetrics").innerHTML = "<article><span>Selected prospects</span><strong>" + selected.length + "</strong></article><article><span>With public email</span><strong>" + state.leads.filter((lead) => lead.publicEmail || (lead.emailCandidates || []).length).length + "</strong></article><article><span>With phone number</span><strong>" + state.leads.filter((lead) => lead.phone || (lead.contactCandidates || []).length).length + "</strong></article><article><span>Emails marked sent</span><strong>" + completed("email", "marked_sent") + "</strong></article><article><span>WhatsApp messages marked sent</span><strong>" + completed("whatsapp", "marked_sent") + "</strong></article>";
   const pageLeads = visible.slice(0, state.outreachLimit);
   const moreButton = visible.length > pageLeads.length ? '<button type="button" class="outreach-load-more" data-outreach-more>Show next ' + Math.min(100, visible.length - pageLeads.length) + ' (' + (visible.length - pageLeads.length).toLocaleString() + ' remaining)</button>' : "";
   $("#outreachList").innerHTML = visible.length ? pageLeads.map((lead) => '<label class="outreach-prospect"><input type="checkbox" data-outreach-select="' + escapeHtml(lead.id) + '" ' + (state.selectedLeadIds.has(lead.id) ? "checked" : "") + '><span><strong>' + escapeHtml(lead.name) + '</strong><small>' + escapeHtml(lead.industry) + ' · ' + escapeHtml(lead.city) + '</small><small>' + (lead.publicEmail ? "Email available" : "No email") + ' · ' + ((lead.phone || (lead.contactCandidates || []).length) ? "Phone available" : "No phone") + '</small></span></label>').join("") + moreButton : '<div class="empty-state">No matching prospects.</div>';
@@ -289,7 +286,7 @@ function renderOutreach() {
   $("#draftBody").value = draft.body;
   $("#openCommunication").disabled = state.outreachChannel === "email" ? !lead.publicEmail : !phone;
   $("#markCommunication").disabled = state.outreachChannel === "email" ? !lead.publicEmail : !phone;
-  const notices = { email: "Gmail opens with the recipient, subject and message filled in. Review and press Send yourself.", whatsapp: "WhatsApp opens with the number and message prepared. You must press Send in WhatsApp.", call: "Your device opens its calling app. Record the outcome after the call." };
+  const notices = { email: "Gmail opens with the recipient, subject and message filled in. Review and press Send yourself.", whatsapp: "WhatsApp opens with the prospect number and message prepared. You must press Send in WhatsApp." };
   $("#channelNotice").textContent = notices[state.outreachChannel];
 }
 
@@ -581,17 +578,15 @@ function bindEvents() {
     let target = "";
     if (state.outreachChannel === "email") target = "https://mail.google.com/mail/?view=cm&fs=1&to=" + encodeURIComponent(lead.publicEmail) + "&su=" + encodeURIComponent(subject) + "&body=" + encodeURIComponent(body);
     if (state.outreachChannel === "whatsapp") target = "https://wa.me/" + normaliseContactPhone(phone) + "?text=" + encodeURIComponent(body);
-    if (state.outreachChannel === "call") target = "tel:+" + normaliseContactPhone(phone);
     if (!target || (state.outreachChannel === "whatsapp" && normaliseContactPhone(phone).length < 8)) return toast("A usable contact detail is not available for this channel.");
-    if (state.outreachChannel === "call") window.location.href = target;
-    else window.open(target, "_blank", "noopener");
-    const action = state.outreachChannel === "call" ? "call_started" : "opened";
+    window.open(target, "_blank", "noopener");
+    const action = "opened";
     await api("/api/leads/" + encodeURIComponent(lead.id) + "/activity", { method: "POST", body: JSON.stringify({ channel: state.outreachChannel, action }) });
-    toast(state.outreachChannel === "call" ? "Calling application opened." : "Communication application opened.");
+    toast("Communication application opened.");
   });
   $("#markCommunication").addEventListener("click", async () => {
     const lead = outreachSelected()[state.outreachIndex]; if (!lead) return;
-    const action = state.outreachChannel === "call" ? "call_completed" : "marked_sent";
+    const action = "marked_sent";
     await api("/api/leads/" + encodeURIComponent(lead.id) + "/activity", { method: "POST", body: JSON.stringify({ channel: state.outreachChannel, action, note: "Manually confirmed by user." }) });
     await api("/api/leads/" + encodeURIComponent(lead.id), { method: "PATCH", body: JSON.stringify({ outreachStatus: "Contacted" }) });
     const index = state.leads.findIndex((item) => item.id === lead.id);

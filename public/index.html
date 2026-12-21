@@ -28,9 +28,17 @@
     </aside>
     <button class="sidebar-scrim" id="sidebarScrim" type="button" aria-label="Close navigation" hidden></button>
 
+    <nav class="mobile-bottom-nav" aria-label="Quick navigation">
+      <button class="mobile-nav-link active" type="button" data-page="overview" aria-label="Overview"><i data-lucide="layout-dashboard"></i><span>Overview</span></button>
+      <button class="mobile-nav-link" type="button" data-page="discover" aria-label="Discover prospects"><i data-lucide="radar"></i><span>Discover</span></button>
+      <button class="mobile-nav-link" type="button" data-page="leads" aria-label="All prospects"><i data-lucide="building-2"></i><span>Prospects</span></button>
+      <button class="mobile-nav-link" type="button" data-page="pipeline" aria-label="Outreach pipeline"><i data-lucide="workflow"></i><span>Pipeline</span></button>
+      <button class="mobile-nav-link" type="button" data-page="outreach" aria-label="Email and contact outreach"><i data-lucide="send"></i><span>Outreach</span></button>
+    </nav>
+
     <main class="main-area">
       <header class="topbar">
-        <button class="mobile-menu" id="mobileMenu" aria-label="Open navigation"><i data-lucide="menu"></i></button>
+        <button class="mobile-menu" id="mobileMenu" aria-label="Open navigation" aria-controls="sidebar" aria-expanded="false"><i data-lucide="menu"></i></button>
         <div class="breadcrumb"><span>Prospecting</span><b>/</b><strong id="pageCrumb">Overview</strong></div>
         <div class="top-actions">
           <span class="connection"><i></i> Local database</span>
@@ -282,7 +290,7 @@
   </aside></div>
   <div class="scan-status" id="scanStatus" hidden><div class="scan-status-top"><span class="scan-pulse"></span><strong id="scanStatusTitle">Discovery in progress</strong><button id="hideScanStatus" aria-label="Hide status"><i data-lucide="x"></i></button></div><p id="scanStatusMessage">Preparing your search…</p><div class="progress-track"><span id="scanProgress"></span></div><small id="scanProgressText">0 of 0 cities completed</small></div>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <script src="/app.js?v=20261221-auth-startup-fix" defer></script>
+  <script src="/app.js?v=20261221-mobile-nav-v1" defer></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.8.0/mammoth.browser.min.js" defer></script>
   <script src="/career.js" defer></script>

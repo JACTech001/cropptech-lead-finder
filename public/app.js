@@ -557,7 +557,7 @@ function bindEvents() {
   $("#leadPagination").addEventListener("click",event=>{const button=event.target.closest("[data-lead-page]");if(!button||button.disabled)return;state.leadPage+=button.dataset.leadPage==="next"?1:-1;renderLeads();});
   $("#clearLeadSelection").addEventListener("click", () => { state.selectedLeadIds.clear(); renderLeads(); });
 
-  $(".outreach-view-tab").forEach((button) => button.addEventListener("click", () => {
+  $$(".outreach-view-tab").forEach((button) => button.addEventListener("click", () => {
     state.outreachView = button.dataset.outreachView;
     state.outreachLimit = 100;
     renderOutreach();
@@ -584,7 +584,7 @@ function bindEvents() {
   $$(".channel-tab").forEach((button) => button.addEventListener("click", () => {
     state.outreachChannel = button.dataset.channel;
     state.outreachLimit = 100;
-    $(".channel-tab").forEach((tab) => tab.classList.toggle("active", tab === button));
+    $$(".channel-tab").forEach((tab) => tab.classList.toggle("active", tab === button));
     renderOutreach();
   }));
   $("#previewPrevious").addEventListener("click", () => { const n = outreachSelected().length; if (n) { state.outreachIndex = (state.outreachIndex - 1 + n) % n; renderOutreach(); } });

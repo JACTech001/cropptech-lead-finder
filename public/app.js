@@ -614,14 +614,29 @@ function bindEvents() {
     const body = $("#draftBody").value;
     const subject = $("#draftSubject").value;
     const phone = lead.phone || (lead.contactCandidates || [])[0] || "";
-    let target = "";
-    if (state.outreachChannel === "email") target = "https://mail.google.com/mail/?view=cm&fs=1&to=" + encodeURIComponent(lead.publicEmail) + "&su=" + encodeURIComponent(subject) + "&body=" + encodeURIComponent(body);
-    if (state.outreachChannel === "whatsapp") target = "https://wa.me/" + normaliseContactPhone(phone) + "?text=" + encodeURIComponent(body);
-    if (!target || (state.outreachChannel === "whatsapp" && normaliseContactPhone(phone).length < 8)) return toast("A usable contact detail is not available for this channel.");
-    window.open(target, "_blank", "noopener");
-    const action = "opened";
-    await api("/api/leads/" + encodeURIComponent(lead.id) + "/activity", { method: "POST", body: JSON.stringify({ channel: state.outreachChannel, action }) });
-    toast("Communication application opened.");
+    if (state.outreachChannel === "email") {
+      const params = new URLSearchParams({ to: lead.publicEmail || "", subject, body });
+      const gmailWeb = "https://mail.google.com/mail/u/0/?view=cm&fs=1&" + params.toString();
+      const isAndroid = /Android/i.test(navigator.userAgent);
+      if (isAndroid) {
+        // Launch the Gmail Android app directly. Chrome otherwise treats the
+        // Gmail web compose URL as an ordinary browser navigation.
+        const gmailIntent = "intent://co?" + params.toString() +
+          "#Intent;scheme=googlegmail;package=com.google.android.gm;" +
+          "S.browser_fallback_url=" + encodeURIComponent(gmailWeb) + ";end";
+        window.location.href = gmailIntent;
+      } else {
+        window.location.href = "mailto:" + encodeURIComponent(lead.publicEmail || "") +
+          "?subject=" + encodeURIComponent(subject) + "&body=" + encodeURIComponent(body);
+      }
+    } else if (state.outreachChannel === "whatsapp") {
+      if (normaliseContactPhone(phone).length < 8) return toast("A usable contact detail is not available for this channel.");
+      window.open("https://wa.me/" + normaliseContactPhone(phone) + "?text=" + encodeURIComponent(body), "_blank", "noopener");
+    } else {
+      return toast("Choose a communication channel first.");
+    }
+    await api("/api/leads/" + encodeURIComponent(lead.id) + "/activity", { method: "POST", body: JSON.stringify({ channel: state.outreachChannel, action: "opened" }) });
+    toast(state.outreachChannel === "email" ? "Opening the Gmail app…" : "WhatsApp opened.");
   });
   $("#markCommunication").addEventListener("click", async () => {
     const lead = outreachSelected()[state.outreachIndex]; if (!lead) return;

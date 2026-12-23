@@ -141,10 +141,17 @@
       if (!draft) return status("Generate or write a draft first.", true);
       const firstLine = draft.split("\n").find((line) => /^subject\s*:/i.test(line)) || "";
       const subject = firstLine.replace(/^subject\s*:/i, "").trim() || "Job application – " + $("#careerAiJobTitle").value.trim();
-      const body = draft.replace(/^subject\s*:[^\n]*\n?/i, "");
+      const body = draft.replace(/^subject\s*:[^\n]*\n?/i, "").replace(/\r?\n/g, "\r\n").trim();
       const recipient = $("#careerAiRecipient").value.trim();
       if (!recipient || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(recipient)) return status("Enter or discover a valid recruiter email before opening the email app.", true);
-      window.location.href = "mailto:" + encodeURIComponent(recipient) + "?subject=" + encodeURIComponent(subject) + "&body=" + encodeURIComponent(body);
+      // RFC 6068 mailto formatting improves compatibility with Android Gmail.
+      const params = new URLSearchParams({ subject, body });
+      const link = document.createElement("a");
+      link.href = "mailto:" + recipient + "?" + params.toString();
+      link.style.display = "none";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
     }
     if (event.target.closest("#careerAiWhatsApp")) {
       const draft = $("#careerAiDraft").value.trim();

@@ -136,6 +136,12 @@
       try { await navigator.clipboard.writeText(draft); status("Draft copied."); }
       catch { status("Clipboard access was blocked. Select and copy the draft manually.", true); }
     }
+    if (event.target.closest("#careerAiCopyRecipient")) {
+      const recipient = $("#careerAiRecipient").value.trim();
+      if (!recipient) return status("Enter or find a recruiter email address first.", true);
+      try { await navigator.clipboard.writeText(recipient); status("Recipient email copied."); }
+      catch { $("#careerAiRecipient").focus(); $("#careerAiRecipient").select(); status("Select and copy the recipient email manually.", true); }
+    }
     if (event.target.closest("#careerAiEmail")) {
       const draft = $("#careerAiDraft").value.trim();
       if (!draft) return status("Generate or write a draft first.", true);
@@ -144,14 +150,17 @@
       const body = draft.replace(/^subject\s*:[^\n]*\n?/i, "").replace(/\r?\n/g, "\r\n").trim();
       const recipient = $("#careerAiRecipient").value.trim();
       if (!recipient || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(recipient)) return status("Enter or discover a valid recruiter email before opening the email app.", true);
-      // RFC 6068 mailto formatting improves compatibility with Android Gmail.
       const params = new URLSearchParams({ subject, body });
-      const link = document.createElement("a");
-      link.href = "mailto:" + recipient + "?" + params.toString();
-      link.style.display = "none";
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
+      const mailto = "mailto:" + recipient + "?" + params.toString();
+      if (/Android/i.test(navigator.userAgent)) {
+        // Explicitly target the Gmail Android app rather than Chrome's configured webmail handler.
+        const intent = "intent://" + recipient + "?" + params.toString() +
+          "#Intent;scheme=mailto;package=com.google.android.gm;end";
+        window.location.href = intent;
+        status("Opening the Gmail app. Your complete message remains available in the draft above if Android does not launch Gmail.");
+      } else {
+        window.location.href = mailto;
+      }
     }
     if (event.target.closest("#careerAiWhatsApp")) {
       const draft = $("#careerAiDraft").value.trim();

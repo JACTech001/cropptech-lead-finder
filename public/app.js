@@ -66,13 +66,24 @@ function toast(message) {
 function openMobileSidebar(){ $("#sidebar").classList.add("open"); $("#sidebarScrim").hidden=false; $("#mobileMenu").setAttribute("aria-expanded","true"); $("#mobileMenu").setAttribute("aria-label","Close navigation"); document.body.classList.add("sidebar-open"); }
 function closeMobileSidebar(){ const sidebar=$("#sidebar"),scrim=$("#sidebarScrim"); if(!sidebar||!scrim)return; sidebar.classList.remove("open");scrim.hidden=true;$("#mobileMenu").setAttribute("aria-expanded","false");$("#mobileMenu").setAttribute("aria-label","Open navigation");document.body.classList.remove("sidebar-open"); }
 
+function saveWorkspacePosition() {
+  try {
+    localStorage.setItem("cropptech-workspace-position", JSON.stringify({
+      page: document.querySelector(".page-view.active")?.id?.replace("page-", "") || "overview",
+      scrollY: Math.max(0, window.scrollY || window.pageYOffset || 0),
+      savedAt: Date.now()
+    }));
+  } catch {}
+}
+
 function showPage(name) {
-  $$(".page-view").forEach((page) => page.classList.toggle("active", page.id === `page-${name}`));
+  $(".page-view").forEach((page) => page.classList.toggle("active", page.id === `page-${name}`));
   $$(".nav-link, .mobile-nav-link").forEach((link) => link.classList.toggle("active", link.dataset.page === name));
   const labels = { overview: "Overview", discover: "Discover prospects", leads: "All prospects", pipeline: "Outreach pipeline", outreach: "Email & contact outreach", career: "Tech opportunities" };
   $("#pageCrumb").textContent = labels[name] || "Overview";
   closeMobileSidebar();
   window.scrollTo(0, 0);
+  saveWorkspacePosition();
   if (name === "discover") populateDiscoveryInfo();
   if (name === "leads") loadLeads().catch((error) => toast(error.message));
   if (name === "pipeline") renderPipeline();
@@ -488,7 +499,13 @@ async function pollScan() {
 }
 
 function bindEvents() {
-  $$(".nav-link, .mobile-nav-link").forEach((link) => link.addEventListener("click", () => showPage(link.dataset.page)));
+  $(".nav-link, .mobile-nav-link").forEach((link) => link.addEventListener("click", () => showPage(link.dataset.page)));
+  let positionSaveTimer;
+  window.addEventListener("scroll", () => {
+    clearTimeout(positionSaveTimer);
+    positionSaveTimer = setTimeout(saveWorkspacePosition, 180);
+  }, { passive: true });
+  window.addEventListener("pagehide", saveWorkspacePosition);
   $$("[data-goto]").forEach((button) => button.addEventListener("click", () => showPage(button.dataset.goto)));
   ["#topScan", "#discoveryScan", "#openCityPicker"].forEach((selector) => $(selector).addEventListener("click", openScanModal));
   $("#mobileMenu").addEventListener("click", () => $("#sidebar").classList.contains("open") ? closeMobileSidebar() : openMobileSidebar());
@@ -747,6 +764,8 @@ async function init() {
       return;
     }
     authenticated = true;
+    let savedPosition = null;
+    try { savedPosition = JSON.parse(localStorage.getItem("cropptech-workspace-position") || "null"); } catch {}
     const isOwner = session.access.role === "owner";
     const canManageUsers = ["owner", "administrator"].includes(session.access.role);
     canLeads = isOwner || ["read", "manage"].includes(session.access.lead_access);
@@ -776,9 +795,18 @@ async function init() {
       if (businessSwitch) businessSwitch.hidden = true;
       showPage("overview");
     }
+    const allowedPages = canLeads ? ["overview", "discover", "leads", "pipeline", "outreach"] : ["overview", "career"];
+    const restorePage = savedPosition?.page && allowedPages.includes(savedPosition.page) ? savedPosition.page : (!canLeads && canCareer ? "career" : "overview");
+    showPage(restorePage);
     document.body.classList.remove("auth-pending");
     try {
       await loadWorkspaceData();
+      if (savedPosition && restorePage === savedPosition.page) {
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+          window.scrollTo(0, Math.max(0, Number(savedPosition.scrollY) || 0));
+          saveWorkspacePosition();
+        }));
+      }
     } catch (error) {
       console.error("[Workspace data loading]", error);
       showWorkspaceDataError(error.message, loadWorkspaceData);

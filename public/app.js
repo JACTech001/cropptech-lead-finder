@@ -77,7 +77,7 @@ function saveWorkspacePosition() {
 }
 
 function showPage(name) {
-  $(".page-view").forEach((page) => page.classList.toggle("active", page.id === `page-${name}`));
+  $$(".page-view").forEach((page) => page.classList.toggle("active", page.id === `page-${name}`));
   $$(".nav-link, .mobile-nav-link").forEach((link) => link.classList.toggle("active", link.dataset.page === name));
   const labels = { overview: "Overview", discover: "Discover prospects", leads: "All prospects", pipeline: "Outreach pipeline", outreach: "Email & contact outreach", career: "Tech opportunities" };
   $("#pageCrumb").textContent = labels[name] || "Overview";
@@ -499,7 +499,7 @@ async function pollScan() {
 }
 
 function bindEvents() {
-  $(".nav-link, .mobile-nav-link").forEach((link) => link.addEventListener("click", () => showPage(link.dataset.page)));
+  $$(".nav-link, .mobile-nav-link").forEach((link) => link.addEventListener("click", () => showPage(link.dataset.page)));
   let positionSaveTimer;
   window.addEventListener("scroll", () => {
     clearTimeout(positionSaveTimer);
@@ -659,8 +659,8 @@ function bindEvents() {
     $("#exportScope").value = state.selectedLeadIds.size ? "selected" : "filtered";
     $("#exportModal").hidden = false;
   });
-  $("#exportAllFields").addEventListener("click", () => { $("#exportFields input").forEach(input=>input.checked=true); });
-  $("#exportClearFields").addEventListener("click", () => { $("#exportFields input").forEach(input=>input.checked=false); });
+  $("#exportAllFields").addEventListener("click", () => { $$("#exportFields input").forEach(input=>input.checked=true); });
+  $("#exportClearFields").addEventListener("click", () => { $$("#exportFields input").forEach(input=>input.checked=false); });
   $("#exportRun").addEventListener("click", async () => {
     const fields = $$("#exportFields input:checked").map((input) => input.value);
     if (!fields.length) return toast("Choose at least one field.");

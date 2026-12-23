@@ -78,7 +78,7 @@ function saveWorkspacePosition() {
 
 function showPage(name) {
   $$(".page-view").forEach((page) => page.classList.toggle("active", page.id === `page-${name}`));
-  $(".nav-link, .mobile-nav-link").forEach((link) => link.classList.toggle("active", link.dataset.page === name));
+  $$(".nav-link, .mobile-nav-link").forEach((link) => link.classList.toggle("active", link.dataset.page === name));
   const labels = { overview: "Overview", discover: "Discover prospects", leads: "All prospects", pipeline: "Outreach pipeline", outreach: "Email & contact outreach", career: "Tech opportunities" };
   $("#pageCrumb").textContent = labels[name] || "Overview";
   closeMobileSidebar();

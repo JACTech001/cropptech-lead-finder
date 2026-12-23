@@ -615,19 +615,19 @@ function bindEvents() {
     const subject = $("#draftSubject").value;
     const phone = lead.phone || (lead.contactCandidates || [])[0] || "";
     if (state.outreachChannel === "email") {
-      const params = new URLSearchParams({ to: lead.publicEmail || "", subject, body });
-      const gmailWeb = "https://mail.google.com/mail/u/0/?view=cm&fs=1&" + params.toString();
+      const mailtoUri = "mailto:" + encodeURIComponent(lead.publicEmail || "") +
+        "?subject=" + encodeURIComponent(subject) + "&body=" + encodeURIComponent(body);
       const isAndroid = /Android/i.test(navigator.userAgent);
       if (isAndroid) {
-        // Launch the Gmail Android app directly. Chrome otherwise treats the
-        // Gmail web compose URL as an ordinary browser navigation.
-        const gmailIntent = "intent://co?" + params.toString() +
-          "#Intent;scheme=googlegmail;package=com.google.android.gm;" +
-          "S.browser_fallback_url=" + encodeURIComponent(gmailWeb) + ";end";
+        // Use Android's SENDTO action with a real mailto data URI.
+        // The previous googlegmail://co route opened Gmail's inbox instead
+        // of reliably passing the recipient and draft fields to Compose.
+        const gmailIntent = "intent:" + mailtoUri +
+          "#Intent;scheme=mailto;package=com.google.android.gm;" +
+          "action=android.intent.action.SENDTO;end";
         window.location.href = gmailIntent;
       } else {
-        window.location.href = "mailto:" + encodeURIComponent(lead.publicEmail || "") +
-          "?subject=" + encodeURIComponent(subject) + "&body=" + encodeURIComponent(body);
+        window.location.href = mailtoUri;
       }
     } else if (state.outreachChannel === "whatsapp") {
       if (normaliseContactPhone(phone).length < 8) return toast("A usable contact detail is not available for this channel.");

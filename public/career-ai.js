@@ -153,11 +153,13 @@
       const params = new URLSearchParams({ subject, body });
       const mailto = "mailto:" + recipient + "?" + params.toString();
       if (/Android/i.test(navigator.userAgent)) {
-        // Explicitly target the Gmail Android app rather than Chrome's configured webmail handler.
-        const intent = "intent://" + recipient + "?" + params.toString() +
-          "#Intent;scheme=mailto;package=com.google.android.gm;end";
+        // ACTION_SENDTO with Gmail's standard EXTRA_* fields; avoid Chrome's webmail handler.
+        const intent = "intent:#Intent;action=android.intent.action.SENDTO;scheme=mailto;package=com.google.android.gm" +
+          ";S.android.intent.extra.EMAIL=" + encodeURIComponent(recipient) +
+          ";S.android.intent.extra.SUBJECT=" + encodeURIComponent(subject) +
+          ";S.android.intent.extra.TEXT=" + encodeURIComponent(body) + ";end";
         window.location.href = intent;
-        status("Opening the Gmail app. Your complete message remains available in the draft above if Android does not launch Gmail.");
+        status("Requesting Gmail. If Android does not open a populated compose window, use Copy message and Copy recipient below.");
       } else {
         window.location.href = mailto;
       }

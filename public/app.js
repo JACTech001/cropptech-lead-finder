@@ -627,7 +627,16 @@ function bindEvents() {
           "action=android.intent.action.SENDTO;end";
         window.location.href = gmailIntent;
       } else {
-        window.location.href = mailtoUri;
+        // On desktop, open Gmail's web compose directly rather than relying
+        // on the operating system having a mailto handler configured.
+        const gmailParams = new URLSearchParams({
+          view: "cm",
+          fs: "1",
+          to: lead.publicEmail || "",
+          su: subject,
+          body
+        });
+        window.open("https://mail.google.com/mail/u/0/?" + gmailParams.toString(), "_blank", "noopener,noreferrer");
       }
     } else if (state.outreachChannel === "whatsapp") {
       if (normaliseContactPhone(phone).length < 8) return toast("A usable contact detail is not available for this channel.");
